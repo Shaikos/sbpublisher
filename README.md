@@ -61,19 +61,6 @@ Chinese come from gmpublisher, with some texts still in English.
 * Games, maps and clothing can't be published: use the s&box editor.
 * Models, materials and scenes must have been compiled by the editor first.
 
-## 🔧 Building
-
-You need Node.js, Rust and, on Windows, the Visual Studio C++ Build Tools with a Windows SDK.
-
-```
-npm install
-npm run tauri dev
-npm run tauri build
-```
-
-Pushing a version tag, like `1.0.0`, builds the installer on GitHub and publishes it as a release. The version is in
-`package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
-
 ## ❤️ Credits
 
 sbpublisher is based on [gmpublisher](https://github.com/WilliamVenner/gmpublisher) by William Venner, which does the same for
