@@ -297,7 +297,7 @@
 	"publish_warning": {
 		"stale": "{path} a été modifié depuis sa compilation. Ouvrez le projet dans l'éditeur s&box pour le recompiler.",
 		"notCompiled": "{path} n'a jamais été compilé et ne sera pas envoyé. Ouvrez le projet dans l'éditeur s&box pour le compiler.",
-		"missingReference": "{owner} utilise {path}, qui est introuvable.",
+		"missingReference": "{owner} utilise {path}, introuvable dans ce projet et dans s&box. Ignorez ce message si le jeu cible le fournit.",
 		"large": "{path} est très lourd ({size})."
 	},
 	"ERR_STEAM_NOT_CONNECTED": "Pas de connexion à Steam. Lancez Steam puis réessayez.",

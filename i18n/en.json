@@ -297,7 +297,7 @@
 	"publish_warning": {
 		"stale": "{path} changed since it was compiled. Open the project in the s&box editor to compile it again.",
 		"notCompiled": "{path} was never compiled and will be left out. Open the project in the s&box editor to compile it.",
-		"missingReference": "{owner} uses {path}, which is missing.",
+		"missingReference": "{owner} uses {path}, found neither in this project nor in s&box. Ignore this if the target game provides it.",
 		"large": "{path} is very large ({size})."
 	},
 	"ERR_STEAM_NOT_CONNECTED": "Not connected to Steam. Start Steam and try again.",
