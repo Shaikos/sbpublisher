@@ -122,8 +122,14 @@ function trimPath(path) {
 function getFileIcon(extension) {
 	switch(extension) {
 		case 'lua':
+		case 'csx':
+		case 'cs':
+		case 'razor':
+		case 'scss':
+		case 'json':
 			return 'script_code.png';
 
+		case 'vsnd_c':
 		case 'mp3':
 		case 'ogg':
 		case 'wav':
@@ -141,6 +147,7 @@ function getFileIcon(extension) {
 			return 'map.png';
 
 		case 'pcf':
+		case 'vpcf_c':
 			return 'wand.png';
 
 		case 'vcd':
@@ -157,6 +164,8 @@ function getFileIcon(extension) {
 
 		case 'vmt':
 		case 'vtf':
+		case 'vmat_c':
+		case 'vtex_c':
 			return 'picture_link.png';
 
 		case 'mdl':
@@ -164,6 +173,9 @@ function getFileIcon(extension) {
 		case 'phy':
 		case 'ani':
 		case 'vvd':
+		case 'vmdl_c':
+		case 'prefab_c':
+		case 'scene_c':
 			return 'bricks.png';
 
 		default:
@@ -174,6 +186,7 @@ function getFileIcon(extension) {
 
 function getFileType(extension) {
 	switch(extension) {
+		case 'vsnd_c':
 		case 'mp3':
 		case 'ogg':
 		case 'wav':
@@ -204,10 +217,20 @@ function getFileType(extension) {
 		case 'vvd':
 		case 'txt':
 		case 'properties':
+		case 'csx':
+		case 'razor':
+		case 'scss':
+		case 'json':
+		case 'scene_c':
+		case 'prefab_c':
+		case 'vmat_c':
+		case 'vmdl_c':
+		case 'vtex_c':
+		case 'vpcf_c':
 			return extension;
 
 		default:
-			return 'unknown';
+			return extension?.endsWith('_c') ? 'compiled' : 'unknown';
 	}
 }
 

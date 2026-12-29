@@ -34,7 +34,6 @@ const COMPILED_SOURCES: [&str; 12] =
 pub struct FileEntry {
 	/// Where it goes in the Workshop item: forward slashes, lower case.
 	pub path: String,
-	#[serde(skip)]
 	pub source: PathBuf,
 	pub size: u64,
 }

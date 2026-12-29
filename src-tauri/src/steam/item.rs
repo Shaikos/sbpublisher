@@ -330,4 +330,73 @@ mod tests {
 		);
 		assert!(fetch(&client, PublishedFileId(1), &pump).unwrap().is_none());
 	}
+
+	/// Creates a private item on the user's account, updates it, then deletes it, whatever happens in between.
+	///
+	/// `cargo test -- --ignored --nocapture steam_trial`
+	#[test]
+	#[ignore = "writes to the user's Steam account, ask first"]
+	fn steam_trial() {
+		use std::{fs, panic};
+
+		use sbox_addon::{Manifest, Staged};
+
+		let (client, single) = Client::init_app(SBOX_APP_ID).unwrap();
+		let pump = || {
+			single.run_callbacks();
+			std::thread::sleep(Duration::from_millis(20));
+		};
+
+		let dir = tempfile::tempdir().unwrap();
+		let sbproj = r#"{"Title":"sbpublisher test","Type":"addon","Metadata":{"ParentPackage":"facepunch.sandbox"}}"#;
+		fs::write(dir.path().join("test.sbproj"), sbproj).unwrap();
+		fs::create_dir(dir.path().join("Assets")).unwrap();
+		fs::write(dir.path().join("Assets/one.csx"), "// sbpublisher test").unwrap();
+		fs::write(dir.path().join("Assets/two.csx"), "// sbpublisher test").unwrap();
+		let icon = dir.path().join("icon.png");
+		fs::write(&icon, include_bytes!("../../../public/img/sbpublisher_default_icon.png")).unwrap();
+		let project = Project::open(dir.path()).unwrap();
+
+		let send = |id, request: &PublishRequest, live: Option<&PublishedAddon>, preview| {
+			let manifest = Manifest::build(&project, None).unwrap();
+			let metadata = sbox_addon::item_metadata(&project, title(request, &project, live));
+			let staged = Staged::create(dir.path(), &manifest, &metadata, |_| true).unwrap().unwrap();
+			let update = ItemUpdate { content: Some(staged.path().to_owned()), preview, ..plan_update(request, &project, live) };
+			let mut progress = |status, done, total| {
+				println!("  {status:?} {done}/{total}");
+			};
+			submit(&client, id, update, &pump, &mut progress).unwrap()
+		};
+
+		let id = create(&client, &pump).unwrap();
+		println!("Created item {}", id.0);
+		let result = panic::catch_unwind(panic::AssertUnwindSafe(|| {
+			let description = "é ".repeat(300).trim().to_owned();
+			let request = PublishRequest {
+				description: Some(description.clone()),
+				visibility: Some(Visibility::Private),
+				..Default::default()
+			};
+			println!("Legal agreement needed: {}", send(id, &request, None, Some(icon.clone())));
+			let first = fetch(&client, id, &pump).unwrap().unwrap();
+			println!("{first:?}");
+			assert_eq!((first.title.as_str(), &first.description), ("sbpublisher test", &description));
+			assert_eq!((first.visibility, first.mine), (Visibility::Private, true));
+			assert_eq!(first.tags, ["addon", "target_ident:facepunch.sandbox"]);
+			assert_eq!(first.metadata, Some(sbox_addon::steam_metadata(&project, "sbpublisher test")));
+
+			fs::write(dir.path().join("Assets/two.csx"), "// sbpublisher test, updated").unwrap();
+			let request = PublishRequest { changes: Some("Update".to_owned()), ..Default::default() };
+			send(id, &request, Some(&first), None);
+			let second = fetch(&client, id, &pump).unwrap().unwrap();
+			assert_eq!((second.title, second.description), (first.title, first.description));
+			assert_eq!((second.visibility, second.tags, second.metadata), (first.visibility, first.tags, first.metadata));
+		}));
+		let deleted = delete(&client, id, &pump);
+		println!("Deleted item {}: {deleted:?}", id.0);
+		if let Err(panic) = result {
+			panic::resume_unwind(panic);
+		}
+		deleted.unwrap();
+	}
 }

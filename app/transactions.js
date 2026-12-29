@@ -82,12 +82,17 @@ class Transaction {
 			for (let i = 0; i < this.unconsumedEvents.length; i++) {
 				callback(this.unconsumedEvents[i]);
 			}
+		} else if (this.end) {
+			// Something quick can be over before everyone listens
+			callback(this.end);
 		}
 
 		return this;
 	}
 
 	emit(event) {
+		if (event.finished || event.error || event.cancelled) this.end = event;
+
 		if (this.callbacks.length === 0) {
 			this.unconsumedEvents.push(event);
 		} else {

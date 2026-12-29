@@ -204,6 +204,16 @@ mod tests {
 	}
 
 	#[test]
+	fn saving_the_id_keeps_numbers_exact() {
+		let source = SBPROJ.replace(r#""Schema": 1"#, r#""Schema": 39.430133835633676"#);
+		let dir = project(&source, &[]);
+		let mut opened = Project::open(dir.path()).unwrap();
+		opened.save_workshop_id(7).unwrap();
+		let saved = fs::read_to_string(&opened.file).unwrap();
+		assert!(saved.contains("39.430133835633676,"), "{saved}");
+	}
+
+	#[test]
 	fn saving_the_same_id_does_not_write() {
 		// Compact, so any rewrite would change it
 		let source = r#"{"Title":"A","Type":"addon","Metadata":{"ParentPackage":"a.b","WorkshopId":7}}"#;

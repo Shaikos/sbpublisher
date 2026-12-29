@@ -43,6 +43,17 @@
 	"size": "Size",
 	"addon_type": "Type",
 	"file_types": {
+		"csx": "C# Script",
+		"razor": "Razor Interface",
+		"scss": "Style Sheet",
+		"json": "JSON Data",
+		"scene_c": "Scene",
+		"prefab_c": "Prefab",
+		"vmat_c": "Material",
+		"vmdl_c": "Model",
+		"vtex_c": "Texture",
+		"vpcf_c": "Particles",
+		"compiled": "Compiled Asset ({extension})",
 		"folder": "Folder",
 
 		"vtf": "Valve Texture Format",
@@ -189,7 +200,7 @@
 
 	"icon_instructions": "Accepted Formats: JPG, PNG, GIF\nMax Size: 1 MB\nRecommended: 512x512",
 	"addon_title": "Title...",
-	"addon_path": "Addon Path...",
+	"addon_path": "Addon Folder...",
 	"icon_file_pick": "Workshop Icon",
 	"remove_icon": "Remove Icon",
 	"update_addon_title_via_steam": "Once published, you can update your addon's title on its Workshop page.",
@@ -269,5 +280,40 @@
 
 	"publish_icon": "Publish New Icon (Will NOT update the addon)",
 
-	"copy_path": "Copy Path"
+	"copy_path": "Copy Path",
+
+	"publish_target": "For {target}",
+	"publish_anyway": "Publish Anyway",
+	"publish_warnings": "Check before publishing",
+	"addon_description": "Description...",
+	"project_linked": "This addon is already on the Workshop: you are updating it.",
+	"project_link_dead": "This project's Workshop item no longer exists or belongs to someone else. A new one will be created.",
+	"visibility": {
+		"public": "Public",
+		"friendsOnly": "Friends only",
+		"private": "Private",
+		"unlisted": "Unlisted"
+	},
+	"publish_warning": {
+		"stale": "{path} changed since it was compiled. Open the project in the s&box editor to compile it again.",
+		"notCompiled": "{path} was never compiled and will be left out. Open the project in the s&box editor to compile it.",
+		"missingReference": "{owner} uses {path}, which is missing.",
+		"large": "{path} is very large ({size})."
+	},
+	"ERR_STEAM_NOT_CONNECTED": "Not connected to Steam. Start Steam and try again.",
+	"ERR_ITEM_NOT_YOURS": "This Workshop item belongs to someone else",
+	"ERR_TITLE_TOO_LONG": "This title is too long for Steam",
+	"ERR_DESCRIPTION_TOO_LONG": "This description is too long for Steam",
+	"ERR_SBOX_NO_PROJECT": "There is no .sbproj file in this folder. Pick the addon's own folder.",
+	"ERR_SBOX_MULTIPLE_PROJECTS": "There are several .sbproj files in this folder",
+	"ERR_SBOX_INVALID_PROJECT": "This .sbproj file can't be read: {data}",
+	"ERR_SBOX_UNSUPPORTED_TYPE": "Only addons can be published here, and this project is a \"{data}\". Publish it from the s&box editor.",
+	"ERR_SBOX_MISSING_TARGET": "This addon doesn't say which game it is for. Set its target game in the s&box editor.",
+	"ERR_SBOX_STANDALONE_ONLY": "This project is set to standalone only",
+	"ERR_SBOX_REFERENCED_ONLY": "This project only publishes the assets it uses, which only the s&box editor can work out. Publish it from the editor or turn that option off.",
+	"ERR_SBOX_NO_FILES": "There is nothing to publish. Compile the project in the s&box editor first.",
+	"ERR_SBOX_DUPLICATE_PATH": "Two files have the same name once in lower case: {data}",
+	"ERR_SBOX_FILE_CHANGED": "{data} changed while it was being copied. Try again.",
+	"ERR_SBOX_OTHER_ITEM": "This project belongs to another Workshop item ({data})",
+	"ERR_SBOX_LINK_NOT_SAVED": "Published, but the .sbproj file could not be updated. Add \"WorkshopId\": {data} to its Metadata."
 }

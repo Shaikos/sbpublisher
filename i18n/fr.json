@@ -43,6 +43,17 @@
 	"size": "Taille",
 	"addon_type": "Type",
 	"file_types": {
+		"csx": "Script C#",
+		"razor": "Interface Razor",
+		"scss": "Feuille de style",
+		"json": "Données JSON",
+		"scene_c": "Scène",
+		"prefab_c": "Prefab",
+		"vmat_c": "Matériau",
+		"vmdl_c": "Modèle",
+		"vtex_c": "Texture",
+		"vpcf_c": "Particules",
+		"compiled": "Ressource compilée ({extension})",
 		"folder": "Dossier",
 
 		"vtf": "Valve Texture Format",
@@ -189,7 +200,7 @@
 
 	"icon_instructions": "Formats : JPG, PNG, GIF\nTaille max : 1 Mo\nRecommandé : 512x512",
 	"addon_title": "Titre...",
-	"addon_path": "Chemin d'accès de l'addon...",
+	"addon_path": "Dossier de l'addon...",
 	"icon_file_pick": "Icône Workshop",
 	"remove_icon": "Supprimer l'icône",
 	"update_addon_title_via_steam": "Une fois publié, vous pouvez mettre à jour le titre de votre addon sur sa page Workshop.",
@@ -269,5 +280,40 @@
 
 	"publish_icon": "Publier une nouvelle icône (ne mettra PAS l'addon à jour)",
 
-	"copy_path": "Copier le chemin"
+	"copy_path": "Copier le chemin",
+
+	"publish_target": "Pour {target}",
+	"publish_anyway": "Publier quand même",
+	"publish_warnings": "À vérifier avant de publier",
+	"addon_description": "Description...",
+	"project_linked": "Cet addon est déjà sur le Workshop : vous le mettez à jour.",
+	"project_link_dead": "L'addon Workshop lié à ce projet n'existe plus ou appartient à quelqu'un d'autre. Un nouveau sera créé.",
+	"visibility": {
+		"public": "Public",
+		"friendsOnly": "Amis uniquement",
+		"private": "Privé",
+		"unlisted": "Non répertorié"
+	},
+	"publish_warning": {
+		"stale": "{path} a été modifié depuis sa compilation. Ouvrez le projet dans l'éditeur s&box pour le recompiler.",
+		"notCompiled": "{path} n'a jamais été compilé et ne sera pas envoyé. Ouvrez le projet dans l'éditeur s&box pour le compiler.",
+		"missingReference": "{owner} utilise {path}, qui est introuvable.",
+		"large": "{path} est très lourd ({size})."
+	},
+	"ERR_STEAM_NOT_CONNECTED": "Pas de connexion à Steam. Lancez Steam puis réessayez.",
+	"ERR_ITEM_NOT_YOURS": "Cet addon Workshop appartient à quelqu'un d'autre",
+	"ERR_TITLE_TOO_LONG": "Ce titre est trop long pour Steam",
+	"ERR_DESCRIPTION_TOO_LONG": "Cette description est trop longue pour Steam",
+	"ERR_SBOX_NO_PROJECT": "Aucun fichier .sbproj dans ce dossier. Choisissez le dossier de l'addon lui-même.",
+	"ERR_SBOX_MULTIPLE_PROJECTS": "Il y a plusieurs fichiers .sbproj dans ce dossier",
+	"ERR_SBOX_INVALID_PROJECT": "Ce fichier .sbproj est illisible : {data}",
+	"ERR_SBOX_UNSUPPORTED_TYPE": "Seuls les addons peuvent être publiés ici, et ce projet est de type « {data} ». Publiez-le depuis l'éditeur s&box.",
+	"ERR_SBOX_MISSING_TARGET": "Cet addon n'indique pas pour quel jeu il est fait. Choisissez son jeu cible dans l'éditeur s&box.",
+	"ERR_SBOX_STANDALONE_ONLY": "Ce projet est réservé à une version autonome",
+	"ERR_SBOX_REFERENCED_ONLY": "Ce projet ne publie que les fichiers utilisés, ce que seul l'éditeur s&box sait calculer. Publiez-le depuis l'éditeur ou désactivez cette option.",
+	"ERR_SBOX_NO_FILES": "Il n'y a rien à publier. Compilez d'abord le projet dans l'éditeur s&box.",
+	"ERR_SBOX_DUPLICATE_PATH": "Deux fichiers portent le même nom une fois en minuscules : {data}",
+	"ERR_SBOX_FILE_CHANGED": "{data} a changé pendant la copie. Réessayez.",
+	"ERR_SBOX_OTHER_ITEM": "Ce projet appartient à un autre addon Workshop ({data})",
+	"ERR_SBOX_LINK_NOT_SAVED": "Publié, mais le fichier .sbproj n'a pas pu être mis à jour. Ajoutez \"WorkshopId\": {data} dans ses Metadata."
 }
