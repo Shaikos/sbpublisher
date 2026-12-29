@@ -30,7 +30,10 @@
 	},
 	"bundle": {
 		"active": true,
-		"targets": ["msi", "app"],
+		"targets": [
+			"nsis",
+			"app"
+		],
 		"icon": [
 			"icons/32x32.png",
 			"icons/128x128.png",
@@ -40,7 +43,7 @@
 		"resources": [],
 		"externalBin": [],
 		"publisher": "Shaike",
-		"licenseFile": "msi/License.rtf",
+		"licenseFile": "../LICENSE",
 		"copyright": "2021 William Venner, 2026 Shaike",
 		"category": "DeveloperTool",
 		"shortDescription": "s&box Workshop Publishing Utility",
@@ -52,11 +55,13 @@
 		},
 		"windows": {
 			"allowDowngrades": false,
-			"wix": {
-				"template": "msi/msi.wxs",
-				"upgradeCode": "A808B6E3-84B5-432B-BE19-5C12FB4FDC25",
-				"bannerPath": "msi/msi-banner.bmp",
-				"dialogImagePath": "msi/msi.bmp"
+			"nsis": {
+				"installMode": "currentUser",
+				"installerIcon": "icons/icon.ico",
+				"languages": [
+					"English",
+					"French"
+				]
 			}
 		}
 	}

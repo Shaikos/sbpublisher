@@ -1,6 +1,6 @@
 Publish and manage your s&box addons without opening the editor.
 
-**Download the `.msi` below and run it.** Keep Steam open while you use sbpublisher.
+**Download the `-setup.exe` below and run it.** Keep Steam open while you use sbpublisher.
 
 Windows may show a blue "Windows protected your PC" screen because the installer is not signed: choose *More info*, then
 *Run anyway*.

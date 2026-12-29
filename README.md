@@ -7,7 +7,7 @@ which does the same for Garry's Mod.
 
 ## Download
 
-Get the `.msi` from the [latest release](https://github.com/Shaikos/sbpublisher/releases/latest), run it, and keep Steam
+Get `sbpublisher_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Shaikos/sbpublisher/releases/latest), run it, and keep Steam
 open while you use sbpublisher. It needs 64-bit Windows 10 or 11, and a Steam account that owns s&box.
 
 The installer is not signed, so Windows may show a blue "Windows protected your PC" screen: choose *More info*, then

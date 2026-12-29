@@ -5,6 +5,10 @@ on:
     tags:
       - "*.*.*"
 
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -50,9 +54,6 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: |
         # The tag may have been built before
-        if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-          gh release upload "$GITHUB_REF_NAME" src-tauri/target/release/bundle/msi/*.msi --clobber
-        else
-          gh release create "$GITHUB_REF_NAME" src-tauri/target/release/bundle/msi/*.msi \
-            --verify-tag --title "sbpublisher $GITHUB_REF_NAME" --notes-file .github/release-notes.md
-        fi
+        gh release delete "$GITHUB_REF_NAME" --yes || true
+        gh release create "$GITHUB_REF_NAME" src-tauri/target/release/bundle/nsis/*-setup.exe \
+          --verify-tag --title "sbpublisher $GITHUB_REF_NAME" --notes-file .github/release-notes.md
