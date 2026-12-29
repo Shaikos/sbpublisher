@@ -47,7 +47,7 @@ pub fn tags(project: &Project, live: &[String]) -> Vec<String> {
 
 	let mut tags = vec!["addon".to_owned(), target];
 	// `target:` is the Workshop item of the game, which changes with it
-	let kept = live.iter().filter(|tag| same_target || !tag.to_lowercase().starts_with("target"));
+	let kept = live.iter().filter(|tag| !tag.is_empty() && (same_target || !tag.to_lowercase().starts_with("target")));
 	for tag in addon_type.map(str::to_owned).iter().chain(kept) {
 		if tags.len() < MAX_TAGS && !tags.iter().any(|known| known.eq_ignore_ascii_case(tag)) {
 			tags.push(tag.clone());
@@ -121,6 +121,11 @@ mod tests {
 	fn tags_include_the_addon_type() {
 		let sbproj = SBPROJ.replace(r#""StartupScene""#, r#""AddonType": "Weapon", "StartupScene""#);
 		assert_eq!(tags(&open(&sbproj), &[]), ["addon", "target_ident:facepunch.sandbox", "Weapon"]);
+	}
+
+	#[test]
+	fn tags_skip_empty_ones() {
+		assert_eq!(tags(&open(SBPROJ), &[String::new()]).len(), 2);
 	}
 
 	#[test]

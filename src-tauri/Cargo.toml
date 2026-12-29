@@ -61,6 +61,7 @@ clap = "4.5.4"
 trash = "2.0.1"
 ureq = { version = "2.9.4", features = ["native-tls"] }
 regex = "1"
+tempfile = "3"
 steamworks = { version = "0.11.0", features = ["serde"] }
 tungstenite = "0.30.0"
 
