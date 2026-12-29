@@ -1,14 +1,15 @@
 <script>
 	import { DateTime } from "luxon";
 	import { onDestroy } from "svelte";
-	import { _ } from "svelte-i18n";
+	import { _, locale } from "svelte-i18n";
 	import { tippyFollow } from "../tippy.js";
 
 	export let unix;
 	export let absolute = false;
 	export let elapsed = false;
 
-	const date = DateTime.fromSeconds(unix);
+	// The Korean file is named after the country, not the language
+	const date = DateTime.fromSeconds(unix).setLocale($locale === 'kr' ? 'ko' : $locale);
 
 	let interval;
 	onDestroy(() => window.clearInterval(interval));
