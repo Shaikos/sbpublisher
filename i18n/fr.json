@@ -4,8 +4,8 @@
 	"my_workshop": "Mon Workshop",
 	"loading": "Chargement...",
 	"gmod_dir": {
-		"name": "Répertoire de Garry's Mod",
-		"fail": "Impossible de trouver le répertoire d'installation de Garry's Mod spécifié.\nVérifiez si le répertoire contient bien un dossier bin/ avec gmad et gmpublish."
+		"name": "Répertoire de s&box",
+		"fail": "Impossible de trouver le répertoire d'installation de s&box spécifié.\nVérifiez si le répertoire contient bien un dossier bin/ avec gmad et gmpublish."
 	},
 	"greetings": {
 		"morning": "Bonjour, {name} !",
@@ -18,6 +18,7 @@
 	"game": "Jeu",
 	"filesystem": "Système de fichiers",
 	"github_star": "Mettre une étoile sur GitHub",
+	"based_on_gmpublisher": "Basé sur gmpublisher de William Venner",
 	"search": "Recherche...",
 	"showing_num_addons": "Affichage de {num} sur {total} addons",
 	"extract_where_to": "Destination",
@@ -120,7 +121,7 @@
 		"paths": {
 			"paths": "Chemins d'accès",
 			"user_data": "Dossier des données utilisateur",
-			"gmod": "Dossier d'installation de Garry's Mod",
+			"sbox": "Dossier d'installation de s&box",
 			"temp": "Dossier temporaire",
 			"downloads": "Dossier de téléchargement"
 		},
@@ -142,7 +143,7 @@
 			"recycle": "Recycler",
 			"delete": "Supprimer",
 			"overwrite": "Écraser",
-			"tooltip": "Lors de l'extraction de GMAs, que doit faire gmpublisher si le répertoire de destination existe déjà ?"
+			"tooltip": "Lors de l'extraction de GMAs, que doit faire sbpublisher si le répertoire de destination existe déjà ?"
 		},
 
 		"accessibility": {
@@ -153,7 +154,7 @@
 		}
 	},
 
-	"gma_type_name": "Addon Garry's Mod compressé",
+	"gma_type_name": "Addon s&box compressé",
 	"downloading_tip": "Vous pouvez faire glisser des liens Steam Workshop sur cet écran pour les télécharger et les extraire.",
 	"open_workshop": "Ouvrir le Workshop",
 	"bulk_extract_gmas": "Extraction en vrac des GMAs",
@@ -251,8 +252,8 @@
 	"update_available": "Nouvelle mise à jour disponible !\n{version}",
 	"workshop_page": "Page Workshop",
 	"steam_workshop": "Workshop Steam",
-	"open_count": "Vous avez ouvert gmpublisher {count} fois ! Félicitations !",
-	"enjoying_gmpublisher": "Vous appréciez gmpublisher ?",
+	"open_count": "Vous avez ouvert sbpublisher {count} fois ! Félicitations !",
+	"enjoying_gmpublisher": "Vous appréciez sbpublisher ?",
 	"github_star_plz_i_need_a_job_maybe": "Si vous avez un compte GitHub, n'hésitez pas à laisser une étoile sur le %dépôt GitHub% si mon travail vous aide :D",
 	"vscode_glua_enhanced": "Si vous êtes développeur, mon extension %VSCode GLua Enhanced% pourrait vous intéresser.",
 

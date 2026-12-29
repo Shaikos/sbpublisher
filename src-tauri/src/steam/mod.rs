@@ -129,20 +129,20 @@ impl Steam {
 		std::thread::spawn(Downloads::watchdog);
 
 		steam!().client().friends().set_rich_presence("steam_display", Some("#Status_Generic"));
-		steam!().client().friends().set_rich_presence("generic", Some("In gmpublisher"));
+		steam!().client().friends().set_rich_presence("generic", Some("In sbpublisher"));
 
-		if app_data!().settings.read().gmod.is_none() {
+		if app_data!().settings.read().sbox.is_none() {
 			app_data!().send();
 		}
 	}
 
 	pub fn connect() {
 		loop {
-			let connection = Client::init_app(4000);
+			let connection = Client::init_app(crate::SBOX_APP_ID);
 
 			#[cfg(target_os = "windows")]
 			{
-				// init_app sets these for the whole process, so Steam counts anything we launch as Garry's Mod.
+				// init_app sets these for the whole process, so Steam counts anything we launch as s&box.
 				// Windows only: changing the environment is not thread-safe elsewhere.
 				std::env::remove_var("SteamAppId");
 				std::env::remove_var("SteamGameId");

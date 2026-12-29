@@ -65,8 +65,8 @@
 
 	<div id="credits" slot="footer">
 		<!--<img src="/img/logo.svg" alt="Logo" id="logo"/>--><Logo/><br>
-		gmpublisher v{AppData.version} by Billy<br>
-		<a tabindex="-1" href="https://github.com/WilliamVenner/gmpublisher/" target="_blank">{$_('github_star')}</a>&nbsp;🤩
+		sbpublisher v{AppData.version}<br>
+		<a tabindex="-1" href="https://github.com/WilliamVenner/gmpublisher/" target="_blank">{$_('based_on_gmpublisher')}</a>
 	</div>
 </Sidebar>
 

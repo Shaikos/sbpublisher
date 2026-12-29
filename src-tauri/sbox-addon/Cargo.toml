@@ -1,0 +1,13 @@
+[package]
+name = "sbox-addon"
+version = "0.1.0"
+description = "Reads s&box addon projects and prepares their Workshop content"
+license = "GPL-3.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+tempfile = "3"
+walkdir = "2.3.2"

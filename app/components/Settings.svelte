@@ -23,9 +23,9 @@
 		invoke('update_settings', { settings: AppSettings });
 	}
 
-	async function validateGmod(before, after) {
+	async function validateSbox(before, after) {
 		if (after.trim().length > 0) {
-			if (!(await invoke('validate_gmod', { path: after }))) {
+			if (!(await invoke('validate_sbox', { path: after }))) {
 				return before.trim().length > 0 ? before : null;
 			} else {
 				playSound('success');
@@ -104,7 +104,7 @@
 				<div>{$_('open_count', { values: { count: AppData.open_count } })}</div>
 			</div>
 		{:else if $activeItem === 'paths'}
-			<Setting {afterChange} id="gmod" type="directory" initial={AppData.gmod_dir ?? $_('ERR_UNKNOWN')} value={AppSettings.gmod} beforeChange={validateGmod}>{$_('settings.paths.gmod')}</Setting>
+			<Setting {afterChange} id="sbox" type="directory" initial={AppData.sbox_dir ?? $_('ERR_UNKNOWN')} value={AppSettings.sbox} beforeChange={validateSbox}>{$_('settings.paths.sbox')}</Setting>
 			<Setting {afterChange} id="downloads" type="directory" initial={AppData.downloads_dir} value={AppSettings.downloads}>{$_('settings.paths.downloads')}</Setting>
 			<Setting {afterChange} id="user_data" type="directory" initial={AppData.user_data_dir} value={AppSettings.user_data}>{$_('settings.paths.user_data')}</Setting>
 			<Setting {afterChange} id="temp" type="directory" initial={AppData.temp_dir} value={AppSettings.temp}>{$_('settings.paths.temp')}</Setting>

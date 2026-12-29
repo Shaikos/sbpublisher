@@ -1,4 +1,4 @@
-window.__GMPUBLISHER__ = appDataCallback => {
+window.__SBPUBLISHER__ = appDataCallback => {
 	__TAURI__.core.invoke('reloaded');
 
 	// TODO

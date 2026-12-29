@@ -348,7 +348,7 @@
 				{#if canUpscale && upscale.checked}
 					<div id="addon-icon" class="upscale">
 						<img src={gmaIconBase64} bind:this={gmaIcon}/>
-						<img src="/img/gmpublisher_default_icon.png"/>
+						<img src="/img/sbpublisher_default_icon.png"/>
 					</div>
 				{:else}
 					<div id="addon-icon">
@@ -358,8 +358,8 @@
 			</div>
 		{:else}
 			<div id="icon-container" on:click={browseIcon}>
-				<div id="addon-icon-background" style="background-image: url('/img/gmpublisher_default_icon.png')"></div>
-				<div id="addon-icon"><img src="/img/gmpublisher_default_icon.png" bind:this={gmaIcon}/></div>
+				<div id="addon-icon-background" style="background-image: url('/img/sbpublisher_default_icon.png')"></div>
+				<div id="addon-icon"><img src="/img/sbpublisher_default_icon.png" bind:this={gmaIcon}/></div>
 			</div>
 		{/if}
 		<div id="icon-browse-container">

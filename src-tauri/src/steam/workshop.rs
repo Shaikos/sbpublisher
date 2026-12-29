@@ -16,7 +16,7 @@ use parking_lot::Mutex;
 
 use super::{users::SteamUser, Steam};
 
-use crate::{main_thread_forbidden, webview::Addon, GMOD_APP_ID};
+use crate::{main_thread_forbidden, webview::Addon, SBOX_APP_ID};
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -291,7 +291,7 @@ impl Steam {
 				steamworks::UserList::Published,
 				steamworks::UGCType::ItemsReadyToUse,
 				steamworks::UserListOrder::LastUpdatedDesc,
-				steamworks::AppIDs::ConsumerAppId(GMOD_APP_ID),
+				steamworks::AppIDs::ConsumerAppId(SBOX_APP_ID),
 				page,
 			)
 			.ok()?

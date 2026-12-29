@@ -11,7 +11,7 @@ use crate::{
 	gma::{ExtractDestination, ExtractGMAMut},
 	transaction,
 	transactions::Transaction,
-	webview_emit, GMAFile, GMOD_APP_ID,
+	webview_emit, GMAFile, SBOX_APP_ID,
 };
 
 lazy_static! {
@@ -301,7 +301,7 @@ impl Downloads {
 		let in_progress: Arc<Mutex<Vec<Arc<DownloadInner>>>> = Arc::new(Mutex::new(vec![]));
 		let in_progress_ref = in_progress.clone();
 		let _cb = steam!().register_callback(move |result: steamworks::DownloadItemResult| {
-			if result.app_id == GMOD_APP_ID {
+			if result.app_id == SBOX_APP_ID {
 				let mut in_progress = in_progress_ref.lock();
 				if let Ok(pos) = in_progress.binary_search_by_key(&result.published_file_id.0, |download| download.0) {
 					let download = in_progress.remove(pos);

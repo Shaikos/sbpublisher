@@ -1,6 +1,6 @@
 use crate::{
 	gma::{GMAEntry, GMAFile, GMAFilePointers, GMAMetadata},
-	Transaction, GMOD_APP_ID,
+	Transaction, SBOX_APP_ID,
 };
 use image::{DynamicImage, GenericImageView, ImageError, ImageFormat};
 use parking_lot::Mutex;
@@ -114,7 +114,7 @@ impl ContentPath {
 
 const WORKSHOP_ICON_MAX_SIZE: u64 = 1048576;
 const WORKSHOP_ICON_MIN_SIZE: u64 = 16;
-const WORKSHOP_DEFAULT_ICON: &[u8] = include_bytes!("../../../public/img/gmpublisher_default_icon.png");
+const WORKSHOP_DEFAULT_ICON: &[u8] = include_bytes!("../../../public/img/sbpublisher_default_icon.png");
 
 pub enum WorkshopIcon {
 	Custom {
@@ -151,7 +151,7 @@ impl From<WorkshopIcon> for PathBuf {
 					};
 
 					let mut temp_img = app_data!().temp_dir().to_owned();
-					temp_img.push(format!("gmpublisher_upscaled_icon.{}", format_extension));
+					temp_img.push(format!("sbpublisher_upscaled_icon.{}", format_extension));
 
 					let image = image.resize_exact(512, 512, image::imageops::FilterType::CatmullRom);
 					match image.save_with_format(&temp_img, format) {
@@ -164,7 +164,7 @@ impl From<WorkshopIcon> for PathBuf {
 			}
 			WorkshopIcon::Default => {
 				let mut path = app_data!().temp_dir().to_owned();
-				path.push("gmpublisher_default_icon.png");
+				path.push("sbpublisher_default_icon.png");
 				if !path.is_file() && path.metadata().map(|metadata| metadata.len()).unwrap_or(0) != WORKSHOP_DEFAULT_ICON.len() as u64 {
 					std::fs::write(&path, WORKSHOP_DEFAULT_ICON).expect("Failed to write default icon to temp directory!");
 				}
@@ -241,7 +241,7 @@ impl Steam {
 
 				self.client()
 					.ugc()
-					.start_item_update(GMOD_APP_ID, id)
+					.start_item_update(SBOX_APP_ID, id)
 					.content_path(&path)
 					.title(&title)
 					.preview_path(&Into::<PathBuf>::into(preview))
@@ -266,7 +266,7 @@ impl Steam {
 
 				let preview_path: Option<PathBuf> = preview.map(|value| value.into());
 
-				let update = self.client().ugc().start_item_update(GMOD_APP_ID, id);
+				let update = self.client().ugc().start_item_update(SBOX_APP_ID, id);
 				match preview_path {
 					Some(preview_path) => update.preview_path(&preview_path),
 					None => update,
@@ -323,7 +323,7 @@ impl Steam {
 		let published_ref = published.clone();
 		self.client()
 			.ugc()
-			.create_item(GMOD_APP_ID, steamworks::FileType::Community, move |result| {
+			.create_item(SBOX_APP_ID, steamworks::FileType::Community, move |result| {
 				*published_ref.lock() = Some(result);
 			});
 
@@ -350,7 +350,7 @@ impl Steam {
 		let update_handle = self
 			.client()
 			.ugc()
-			.start_item_update(GMOD_APP_ID, addon_id)
+			.start_item_update(SBOX_APP_ID, addon_id)
 			.preview_path(&Into::<PathBuf>::into(icon))
 			.submit(None, move |result| {
 				*result_ref.lock() = Some(result);
@@ -558,7 +558,7 @@ pub fn publish(
 
 		let mut path = app_data!().temp_dir().to_owned();
 		path.pop();
-		path.push("gmpublisher_publishing");
+		path.push("sbpublisher_publishing");
 
 		if std::fs::create_dir_all(&path).is_err() {
 			transaction.error("ERR_IO_ERROR", turbonone!());

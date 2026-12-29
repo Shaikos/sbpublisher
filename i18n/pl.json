@@ -5,8 +5,8 @@
 	"my_workshop": "Mój Warsztat",
 	"loading": "Ładowanie...",
 	"gmod_dir": {
-		"name": "Folder instalacji Garry's Moda",
-		"fail": "Nie udało się znaleźć poprawnej instalacji Garry's Moda w folderze który wybrałeś.\nUpewnij się, czy wybrany katalog posiada folder /bin z gmad i gmpublish."
+		"name": "Folder instalacji s&boxa",
+		"fail": "Nie udało się znaleźć poprawnej instalacji s&boxa w folderze który wybrałeś.\nUpewnij się, czy wybrany katalog posiada folder /bin z gmad i gmpublish."
 	},
 	"greetings": {
 		"morning": "Dobrego ranka, {name}!",
@@ -120,7 +120,7 @@
 		"paths": {
 			"paths": "Ścieżki",
 			"user_data": "Ścieżka User Data",
-			"gmod": "Ścieżka instalacji Garry's Mod",
+			"sbox": "Ścieżka instalacji s&box",
 			"temp": "Ścieżka Temp",
 			"downloads": "Ścieżka Pobrane"
 		},
@@ -142,7 +142,7 @@
 			"recycle": "Recykling",
 			"delete": "Usuń",
 			"overwrite": "Overwrite",
-			"tooltip": "Podczas ekstraktowania GMAs, co ma zrobić gmpublisher jeżeli ścieżka ekstraktowania GMA's już istnieje (GMA został ekstraktowany wcześniej)?"
+			"tooltip": "Podczas ekstraktowania GMAs, co ma zrobić sbpublisher jeżeli ścieżka ekstraktowania GMA's już istnieje (GMA został ekstraktowany wcześniej)?"
 		},
 
 		"accessibility": {
@@ -153,7 +153,7 @@
 		}
 	},
 
-	"gma_type_name": "Zapakowany dodatek do Garry's Mod",
+	"gma_type_name": "Zapakowany dodatek do s&box",
 	"downloading_tip": "Możesz przeciągnąć linki z Warsztatu Steam na ten ekran w celu ich zainstalowania + ekstraktowania",
 	"open_workshop": "Otwórz Warsztat",
 	"error": "Błąd",
@@ -175,7 +175,7 @@
 	"ERR_DOWNLOAD_FAILED": "Błąd pobierania",
 	"ERR_ITEM_NOT_FOUND": "Przedmiot nie znaleziony",
 	"ERR_ITEM_INACCESSIBLE": "Przedmiot niedostępny",
-	"ERR_INVALID_CONTENT_PATH": "Ścieżka nie istnieje, nie jest prawidłowa, albo po prostu gmpublisher nie ma do niej dostępu",
+	"ERR_INVALID_CONTENT_PATH": "Ścieżka nie istnieje, nie jest prawidłowa, albo po prostu sbpublisher nie ma do niej dostępu",
 	"ERR_MULTIPLE_GMAS": "Znaleziono kilka plików GMA w tej ścieżce",
 	"ERR_DUPLICATE_ENTRIES": "W tej scieżce znajduje się duplikat zapisu ({data}). Wszystkie ścieżki muszą być unikatowe, oraz napisane małymi literami. i use arch btw",
 	"ERR_NO_ENTRIES": "W tej ścieżce nie znaleziono żadnych zapisów.",
@@ -240,8 +240,8 @@
 	"update_available": "Dostępna jest nowa aktualizacja!\n{version}",
 	"workshop_page": "Strona Warsztatu Steam",
 	"steam_workshop": "Warsztat Steam",
-	"open_count": "Otworzyłeś gmpublisher po raz {count}! Gratulację!",
-	"enjoying_gmpublisher": "Podoba się tobie gmpublisher?",
+	"open_count": "Otworzyłeś sbpublisher po raz {count}! Gratulację!",
+	"enjoying_gmpublisher": "Podoba się tobie sbpublisher?",
 	"github_star_plz_i_need_a_job_maybe": "Jeżeli posiadasz konto GitHub, może walniesz w gwiazdeczkę %GitHub repository%, jeżeli moja praca tobie pomogła :D",
 	"vscode_glua_enhanced": "Jeśli jesteś deweloperem, możliwe jest to że jesteś zainteresowany w %VSCode GLua Enhanced%.",
 

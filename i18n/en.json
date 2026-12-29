@@ -4,8 +4,8 @@
 	"my_workshop": "My Workshop",
 	"loading": "Loading...",
 	"gmod_dir": {
-		"name": "Garry's Mod Directory",
-		"fail": "Failed to find a valid Garry's Mod directory where you've specified.\nMake sure the directory contains a bin/ folder which contains gmad and gmpublish."
+		"name": "s&box Directory",
+		"fail": "Failed to find a valid s&box directory where you've specified.\nMake sure the directory contains a bin/ folder which contains gmad and gmpublish."
 	},
 	"greetings": {
 		"morning": "Good morning, {name}!",
@@ -18,6 +18,7 @@
 	"game": "Game",
 	"filesystem": "Filesystem",
 	"github_star": "Star on GitHub",
+	"based_on_gmpublisher": "Based on gmpublisher by William Venner",
 	"search": "Search...",
 	"showing_num_addons": "Showing {num} of {total} addons",
 	"extract_where_to": "Where to?",
@@ -120,7 +121,7 @@
 		"paths": {
 			"paths": "Paths",
 			"user_data": "User Data Path",
-			"gmod": "Garry's Mod Installation Path",
+			"sbox": "s&box Installation Path",
 			"temp": "Temp Path",
 			"downloads": "Downloads Path"
 		},
@@ -142,7 +143,7 @@
 			"recycle": "Recycle",
 			"delete": "Delete",
 			"overwrite": "Overwrite",
-			"tooltip": "When extracting GMAs, what should gmpublisher do if the GMA's extraction directory already exists (the GMA has already been extracted before)?"
+			"tooltip": "When extracting GMAs, what should sbpublisher do if the GMA's extraction directory already exists (the GMA has already been extracted before)?"
 		},
 
 		"accessibility": {
@@ -153,7 +154,7 @@
 		}
 	},
 
-	"gma_type_name": "Packed Garry's Mod Addon",
+	"gma_type_name": "Packed s&box Addon",
 	"downloading_tip": "You can drag Steam Workshop links onto this screen to download + extract them.",
 	"open_workshop": "Open Workshop",
 	"bulk_extract_gmas": "Bulk Extract GMAs",
@@ -179,7 +180,7 @@
 	"ERR_DOWNLOAD_FAILED": "Download Failed",
 	"ERR_ITEM_NOT_FOUND": "Item Not Found",
 	"ERR_ITEM_INACCESSIBLE": "Item Inaccessible",
-	"ERR_INVALID_CONTENT_PATH": "This content path does not exist, is not a directory or gmpublisher has insufficient permissions to access it",
+	"ERR_INVALID_CONTENT_PATH": "This content path does not exist, is not a directory or sbpublisher has insufficient permissions to access it",
 	"ERR_MULTIPLE_GMAS": "Multiple GMA files found in this content path",
 	"ERR_IMAGE_ERROR": "Image Error: {data}",
 	"ERR_DUPLICATE_ENTRIES": "There is a duplicate entry ({data}) in this content path. All paths must be unique & lowercase. i use arch btw",
@@ -251,8 +252,8 @@
 	"update_available": "New Update Available!\n{version}",
 	"workshop_page": "Workshop Page",
 	"steam_workshop": "Steam Workshop",
-	"open_count": "You've opened gmpublisher {count} times! Congratulations!",
-	"enjoying_gmpublisher": "Enjoying gmpublisher?",
+	"open_count": "You've opened sbpublisher {count} times! Congratulations!",
+	"enjoying_gmpublisher": "Enjoying sbpublisher?",
 	"github_star_plz_i_need_a_job_maybe": "If you have a GitHub account, consider dropping a star on the %GitHub repository% if my work helped you :D",
 	"vscode_glua_enhanced": "If you're a developer, you may also be interested in my %VSCode GLua Enhanced% extension.",
 

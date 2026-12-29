@@ -101,10 +101,10 @@ impl TransactionServer {
 				.iter()
 				.filter_map(|protocols| protocols.to_str().ok())
 				.flat_map(|protocols| protocols.split(','))
-				.any(|protocol| protocol.trim() == "gmpublisher");
+				.any(|protocol| protocol.trim() == "sbpublisher");
 			if supported {
 				resp.headers_mut()
-					.insert("Sec-WebSocket-Protocol", HeaderValue::from_static("gmpublisher"));
+					.insert("Sec-WebSocket-Protocol", HeaderValue::from_static("sbpublisher"));
 				Ok(resp)
 			} else {
 				let mut err = ErrorResponse::new(None);

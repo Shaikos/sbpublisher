@@ -12,7 +12,7 @@ use crate::{
 	webview_emit, RwLockCow,
 };
 
-use crate::GMOD_APP_ID;
+use crate::SBOX_APP_ID;
 use lazy_static::lazy_static;
 use parking_lot::{RwLock, RwLockReadGuard};
 use serde::{Deserialize, Serialize};
@@ -21,11 +21,11 @@ use steamworks::PublishedFileId;
 lazy_static! {
 	static ref USER_DATA_DIR: PathBuf = dirs_next::data_dir()
 		.unwrap_or_else(|| std::env::current_exe().unwrap_or_else(|_| std::env::temp_dir()))
-		.join("gmpublisher");
+		.join("sbpublisher");
 	static ref APP_SETTINGS_PATH: PathBuf = dirs_next::config_dir()
 		.unwrap_or_else(|| dirs_next::data_dir().unwrap_or_else(|| std::env::current_exe().unwrap_or_else(|_| std::env::temp_dir())))
-		.join("gmpublisher/settings.json");
-	static ref TEMP_DIR: PathBuf = std::env::temp_dir().join("gmpublisher");
+		.join("sbpublisher/settings.json");
+	static ref TEMP_DIR: PathBuf = std::env::temp_dir().join("sbpublisher");
 	static ref DOWNLOADS_DIR: Option<PathBuf> = dirs::download_dir();
 }
 
@@ -72,7 +72,7 @@ impl serde::Serialize for OpenCount {
 #[serde(default)]
 pub struct Settings {
 	pub temp: Option<PathBuf>,
-	pub gmod: Option<PathBuf>,
+	pub sbox: Option<PathBuf>,
 	pub user_data: Option<PathBuf>,
 	pub downloads: Option<PathBuf>,
 
@@ -102,7 +102,7 @@ impl Default for Settings {
 	fn default() -> Self {
 		Self {
 			temp: None,
-			gmod: None,
+			sbox: None,
 			user_data: None,
 			downloads: None,
 
@@ -176,7 +176,7 @@ impl Settings {
 				}
 			}
 			ExtractDestination::Addons => {
-				if app_data!().gmod_dir().is_none() {
+				if app_data!().sbox_dir().is_none() {
 					self.extract_destination = ExtractDestination::default();
 				}
 			}
@@ -195,8 +195,8 @@ pub struct AppData {
 
 	#[serde(serialize_with = "serde_temp_dir")]
 	temp_dir: PathBuf,
-	#[serde(serialize_with = "serde_gmod_dir")]
-	gmod_dir: Option<PathBuf>,
+	#[serde(serialize_with = "serde_sbox_dir")]
+	sbox_dir: Option<PathBuf>,
 	#[serde(serialize_with = "serde_user_data_dir")]
 	user_data_dir: PathBuf,
 	#[serde(serialize_with = "serde_downloads_dir")]
@@ -213,7 +213,7 @@ impl AppData {
 			// Placeholders
 			temp_dir: PathBuf::new(),
 			user_data_dir: PathBuf::new(),
-			gmod_dir: None,
+			sbox_dir: None,
 			downloads_dir: None,
 		}
 	}
@@ -222,19 +222,19 @@ impl AppData {
 		webview_emit!("UpdateAppData", self);
 	}
 
-	pub fn gmod_dir(&self) -> Option<PathBuf> {
-		println!("Locating Garry's Mod...");
+	pub fn sbox_dir(&self) -> Option<PathBuf> {
+		println!("Locating s&box...");
 
-		if let Some(ref gmod) = self.settings.read().gmod {
-			if gmod.is_dir() {
+		if let Some(ref sbox) = self.settings.read().sbox {
+			if sbox.is_dir() {
 				println!("Using user-defined path");
-				return Some(gmod.to_owned());
+				return Some(sbox.to_owned());
 			}
 		}
 
 		if !steam!().connected() {
 			println!("Steam is not connected, parsing Steam library folders...");
-			match steamlocate::SteamDir::locate().and_then(|mut steam_dir| steam_dir.app(&GMOD_APP_ID.0).map(|steam_app| steam_app.path.to_owned())) {
+			match steamlocate::SteamDir::locate().and_then(|mut steam_dir| steam_dir.app(&SBOX_APP_ID.0).map(|steam_app| steam_app.path.to_owned())) {
 				Some(path) => {
 					println!("Located!");
 					return Some(path);
@@ -255,11 +255,11 @@ impl AppData {
 			}
 		}
 
-		println!("Getting Garry's Mod location from Steamworks...");
-		let gmod: PathBuf = steam!().client().apps().app_install_dir(GMOD_APP_ID).into();
-		if gmod.is_dir() {
+		println!("Getting s&box location from Steamworks...");
+		let sbox: PathBuf = steam!().client().apps().app_install_dir(SBOX_APP_ID).into();
+		if sbox.is_dir() {
 			println!("Located!");
-			Some(gmod)
+			Some(sbox)
 		} else {
 			println!("Failed.");
 			None
@@ -351,7 +351,7 @@ pub fn update_settings(mut settings: Settings) -> bool {
 
 	ignore! { settings.save() };
 
-	let rediscover_addons = app_data!().settings.read().gmod != settings.gmod;
+	let rediscover_addons = app_data!().settings.read().sbox != settings.sbox;
 
 	*app_data!().settings.write() = settings;
 
@@ -366,10 +366,8 @@ pub fn update_settings(mut settings: Settings) -> bool {
 }
 
 #[tauri::command]
-pub fn validate_gmod(mut path: PathBuf) -> bool {
-	path.push("GarrysMod");
-	path.push("addons");
-	path.is_absolute() && path.is_dir()
+pub fn validate_sbox(path: PathBuf) -> bool {
+	path.is_absolute() && (path.join("sbox.exe").is_file() || path.join("bin/managed").is_dir())
 }
 
 #[tauri::command]
@@ -388,11 +386,11 @@ pub fn window_resized(window: tauri::WebviewWindow, width: f64, height: f64) {
 	ignore! { app_data!().settings.read().save() };
 }
 
-fn serde_gmod_dir<S>(_: &Option<PathBuf>, serializer: S) -> Result<S::Ok, S::Error>
+fn serde_sbox_dir<S>(_: &Option<PathBuf>, serializer: S) -> Result<S::Ok, S::Error>
 where
 	S: serde::Serializer,
 {
-	app_data!().gmod_dir().serialize(serializer)
+	app_data!().sbox_dir().serialize(serializer)
 }
 
 fn serde_temp_dir<S>(_: &PathBuf, serializer: S) -> Result<S::Ok, S::Error>
@@ -421,7 +419,7 @@ pub fn write_tauri_settings() -> Option<()> {
 	use std::io::{BufReader, BufWriter};
 
 	let mut settings_path = dirs_next::config_dir()?;
-	settings_path.push("gmpublisher");
+	settings_path.push("sbpublisher");
 
 	fs::create_dir_all(&settings_path).ok()?;
 
