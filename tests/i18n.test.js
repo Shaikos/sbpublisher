@@ -31,8 +31,17 @@ test('every string the interface asks for exists', () => {
 });
 
 test('every error the backend can show has a string', () => {
-	for (const file of ['src-tauri/sbox-addon/src/error.rs', 'src-tauri/src/steam/publishing.rs']) {
+	for (const file of ['src-tauri/sbox-addon/src/error.rs', 'src-tauri/src/steam/publishing.rs', 'src-tauri/src/steam/downloads.rs', 'src-tauri/src/extract.rs']) {
 		for (const [key] of read(file).matchAll(/ERR_\w+/g)) {
+			assert.ok(en.has(key), `${key} in ${file}`);
+		}
+	}
+});
+
+test('no language still talks about the files of the other game', () => {
+	for (const file of readdirSync(new URL('../i18n', import.meta.url))) {
+		for (const [key, text] of flatten(JSON.parse(read('i18n/' + file)))) {
+			assert.doesNotMatch(text, /GMA|gmad|GLua|Garry/, `${key} in ${file}`);
 			assert.ok(en.has(key), `${key} in ${file}`);
 		}
 	}

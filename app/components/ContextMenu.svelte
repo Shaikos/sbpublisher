@@ -28,7 +28,7 @@
 
 			var register = contextRegistry.get(target);
 			let workshop;
-			let gma;
+			let installed;
 			let disableDownload;
 
 			if (typeof register[0] === 'function') {
@@ -36,13 +36,13 @@
 				if (!register) return;
 			}
 
-			[workshop, gma, disableDownload] = register;
+			[workshop, installed, disableDownload] = register;
 
 			currentContext.set({
 				x: e.pageX,
 				y: e.pageY,
 				workshop,
-				gma,
+				installed,
 				disableDownload
 			});
 
@@ -77,12 +77,12 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import DestinationSelect from './DestinationSelect.svelte';
-	import fileSize from 'filesize';
-	import { taskMessage, Transaction } from '../transactions';
-import { playSound } from '../sounds';
+	import { taskMessage } from '../transactions';
+	import { startExtraction } from '../extraction';
+	import { playSound } from '../sounds';
 
 	export let workshop = null;
-	export let gma = null;
+	export let installed = null;
 	export let x;
 	export let y;
 	export let disableDownload = false;
@@ -92,8 +92,8 @@ import { playSound } from '../sounds';
 	const me = get(currentContext);
 	if (!me) throw new Error('currentContext invalid');
 
-	if (!workshop || !gma) {
-		throw new Error('Tried to create a context menu with no Workshop or GMA promise');
+	if (!workshop || !installed) {
+		throw new Error('Tried to create a context menu with no Workshop or installed promise');
 	}
 
 	let loading = new Promise(resolve => {
@@ -103,10 +103,10 @@ import { playSound } from '../sounds';
 				return workshop;
 			});
 		}
-		if (gma) {
-			gma.then(gma => {
+		if (installed) {
+			installed.then(installed => {
 				resolve();
-				return gma;
+				return installed;
 			});
 		}
 	});
@@ -170,7 +170,7 @@ import { playSound } from '../sounds';
 	});
 
 	async function openAddonLocation() {
-		invoke('open_file_location', { path: (await gma).path });
+		invoke('open_file_location', { path: (await installed).path });
 	}
 
 	async function copyLink() {
@@ -183,24 +183,16 @@ import { playSound } from '../sounds';
 
 	let choosingExtractDestination = false;
 	let extractedName;
-	let gmaSize;
+	let addonSize;
 	async function chooseExtractDestination() {
-		let awaitedGma = await gma;
-		gmaSize = awaitedGma.size;
-		extractedName = awaitedGma.extractedName;
+		let awaited = await installed;
+		addonSize = awaited.size;
+		extractedName = awaited.extractedName;
 		choosingExtractDestination = true;
 	}
-	async function extractGMA(dest) {
+	async function extractAddon(dest) {
 		choosingExtractDestination = false;
-
-		invoke('extract_gma', { gmaPath: (await gma).path, dest })
-			.then(transactionId => new Transaction(transactionId, transaction => {
-				return $_('extracting_progress', { values: {
-					pct: transaction.progress,
-					data: fileSize((transaction.progress / 100) * gmaSize),
-					dataTotal: fileSize(gmaSize)
-				}});
-			}));
+		startExtraction((await installed).path, addonSize, dest);
 	}
 
 	async function download() {
@@ -211,16 +203,16 @@ import { playSound } from '../sounds';
 	}
 </script>
 
-<DestinationSelect active={choosingExtractDestination} cancel={() => choosingExtractDestination = false} callback={extractGMA} text={$_('extract')} extractedName={extractedName}/>
+<DestinationSelect active={choosingExtractDestination} cancel={() => choosingExtractDestination = false} callback={extractAddon} text={$_('extract')} extractedName={extractedName}/>
 
 <main class="context-menu" bind:this={contextMenu} class:destroyed={destroyed} on:resize={updatePosition}>
 	{#await loading}
 		<Loading size="2rem"/>
 	{:then}
-		{#if gma}
-			{#await gma then gma}
-				{#if gma}
-					{#if gma.path}
+		{#if installed}
+			{#await installed then installed}
+				{#if installed}
+					{#if installed.path}
 						<ContextMenuItem click={chooseExtractDestination}>
 							<span slot="icon"><FolderAdd size="1rem"/></span>
 							<span slot="label">{$_('extract')}</span>
@@ -233,8 +225,8 @@ import { playSound } from '../sounds';
 				{/if}
 			{/await}
 		{/if}
-		{#await Promise.allSettled([workshop, gma]) then [workshop, gma]}
-			{#if workshop?.value && gma?.value}
+		{#await Promise.allSettled([workshop, installed]) then [workshop, installed]}
+			{#if workshop?.value && installed?.value}
 				<div class="divider"></div>
 			{/if}
 		{/await}

@@ -14,7 +14,7 @@ use steamworks::PublishedFileId;
 
 use fuzzy_matcher::{skim::SkimMatcherV2, FuzzyMatcher};
 
-use crate::{GMAFile, Transaction, WorkshopItem};
+use crate::{game_addons::InstalledAddon, Transaction, WorkshopItem};
 
 const MAX_QUICK_RESULTS: u8 = 10;
 
@@ -124,37 +124,18 @@ impl Searchable for WorkshopItem {
 		))
 	}
 }
-impl Searchable for GMAFile {
+impl Searchable for InstalledAddon {
 	fn search_item(&self) -> Option<SearchItem> {
-		let (label, mut terms) = match &self.metadata {
-			Some(metadata) => {
-				let mut terms = metadata.tags().cloned().unwrap_or_default();
-				if let Some(addon_type) = metadata.addon_type() {
-					terms.push(addon_type.to_string());
-				}
-				(metadata.title().to_owned(), terms)
-			}
-			None => {
-				if !self.extracted_name.is_empty() {
-					(self.extracted_name.to_owned(), vec![])
-				} else {
-					return None;
-				}
-			}
-		};
-
+		let mut terms: Vec<String> = self.kind.iter().cloned().collect();
 		if let Some(id) = self.id {
 			terms.push(id.0.to_string());
 		}
 
 		Some(SearchItem::new(
-			SearchItemSource::InstalledAddons(
-				dunce::canonicalize(&self.path).unwrap_or_else(|_| self.path.to_owned()),
-				self.id.to_owned(),
-			),
-			label,
+			SearchItemSource::InstalledAddons(self.path.clone(), self.id),
+			self.title.clone().unwrap_or_else(|| self.extracted_name.clone()),
 			terms,
-			self.modified.unwrap_or(0),
+			self.item.modified,
 		))
 	}
 }

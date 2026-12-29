@@ -35,8 +35,7 @@ pub use game_addons::GameAddons;
 pub mod addon_size_analyzer;
 pub use addon_size_analyzer::AddonSizeAnalyzer;
 
-pub mod gma;
-pub use gma::{GMAError, GMAFile, GMAMetadata};
+pub mod extract;
 
 pub mod steam;
 pub use steam::workshop::WorkshopItem;

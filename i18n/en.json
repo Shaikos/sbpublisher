@@ -5,7 +5,7 @@
 	"loading": "Loading...",
 	"gmod_dir": {
 		"name": "s&box Directory",
-		"fail": "Failed to find a valid s&box directory where you've specified.\nMake sure the directory contains a bin/ folder which contains gmad and gmpublish."
+		"fail": "This is not the s&box folder.\nIt must contain sbox.exe."
 	},
 	"greetings": {
 		"morning": "Good morning, {name}!",
@@ -23,9 +23,7 @@
 	"showing_num_addons": "Showing {num} of {total} addons",
 	"extract_where_to": "Where to?",
 	"extract_overwrite_warning": "Existing files will be overwritten.",
-	"extract_open_tip": "The GMA will be extracted to a TEMPORARY directory and opened.",
 	"browse": "Browse...",
-	"addons_folder": "Addons",
 	"downloads_folder": "Downloads",
 	"open": "Open",
 	"create_folder": "Create Folder",
@@ -92,7 +90,6 @@
 	"downloading": "Downloading",
 	"log": "Log",
 	"waiting": "Waiting",
-	"extraction_tip": "You can drag and drop GMA files onto this screen to directly extract them.",
 	"set_destination": "Set Destination",
 
 	"addon": "Addon",
@@ -154,7 +151,7 @@
 			"recycle": "Recycle",
 			"delete": "Delete",
 			"overwrite": "Overwrite",
-			"tooltip": "When extracting GMAs, what should sbpublisher do if the GMA's extraction directory already exists (the GMA has already been extracted before)?"
+			"hint": "When extracting an addon, what should sbpublisher do if its folder already exists because it was extracted before?"
 		},
 
 		"accessibility": {
@@ -165,10 +162,7 @@
 		}
 	},
 
-	"gma_type_name": "Packed s&box Addon",
-	"downloading_tip": "You can drag Steam Workshop links onto this screen to download + extract them.",
 	"open_workshop": "Open Workshop",
-	"bulk_extract_gmas": "Bulk Extract GMAs",
 	"error": "Error",
 	"queued": "Queued",
 	"remove_all": "Remove All",
@@ -177,24 +171,22 @@
 	"ERR_UNKNOWN": "Unknown Error",
 	"ERR_NO_ADDONS_FOUND": "No Addons Found",
 	"ERR_STEAM_ERROR": "Steam Error: {data}",
-	"ERR_WHITELIST": "These entries do not pass the file type/location whitelist. If this was unexpected, your addon probably has an incorrect file structure.\n\nIf you want to filter these file types from your GMAs, add them to the Ignored File Patterns.\n\n{data}",
 	"ERR_IO_ERROR": "I/O Error",
 	"ERR_PATH_IO_ERROR": "I/O Error ({data})",
-	"ERR_GMA_FORMAT_ERROR": "Corrupted GMA file",
-	"ERR_GMA_INVALID_HEADER": "Invalid GMA file",
-	"ERR_GMA_ENTRY_NOT_FOUND": "Entry not found",
+	"extract_temp_tip": "The addon will be copied to a TEMPORARY folder and opened.",
+	"bulk_extract_addons": "Extract installed addon folders",
+	"ERR_SBOX_DESTINATION_OVERLAP": "The destination can't be the addon's own folder, nor contain it",
+	"ERR_SBOX_NOT_AN_ITEM": "This folder is not an installed s&box addon",
+	"ERR_ITEM_WRONG_GAME": "This item is not for s&box",
 	"ERR_DOWNLOAD_MISSING": "Downloaded, but files are missing",
 	"ERR_ICON_TOO_LARGE": "Icon too large (> 1 MB)",
 	"ERR_ICON_TOO_SMALL": "Icon too small (< 16 B)",
 	"ERR_ICON_INVALID_FORMAT": "Icon must be a JPG, PNG or GIF",
-	"ERR_LZMA": "LZMA Compression Error",
 	"ERR_DOWNLOAD_FAILED": "Download Failed",
 	"ERR_ITEM_NOT_FOUND": "Item Not Found",
 	"ERR_ITEM_INACCESSIBLE": "Item Inaccessible",
 	"ERR_INVALID_CONTENT_PATH": "This content path does not exist, is not a directory or sbpublisher has insufficient permissions to access it",
-	"ERR_MULTIPLE_GMAS": "Multiple GMA files found in this content path",
 	"ERR_IMAGE_ERROR": "Image Error: {data}",
-	"ERR_DUPLICATE_ENTRIES": "There is a duplicate entry ({data}) in this content path. All paths must be unique & lowercase. i use arch btw",
 	"ERR_NO_ENTRIES": "There are no entries in this content path.",
 	"ERR_WORKSHOP_LEGAL_AGREEMENT": "Workshop legal agreement not accepted",
 
@@ -266,7 +258,6 @@
 	"open_count": "You've opened sbpublisher {count} times! Congratulations!",
 	"enjoying_gmpublisher": "Enjoying sbpublisher?",
 	"github_star_plz_i_need_a_job_maybe": "If you have a GitHub account, consider dropping a star on the %GitHub repository% if my work helped you :D",
-	"vscode_glua_enhanced": "If you're a developer, you may also be interested in my %VSCode GLua Enhanced% extension.",
 
 	"copy_link": "Copy Link",
 	"open_image": "Open Image",
@@ -275,7 +266,6 @@
 	"sent_to_downloader": "Sent to Downloader",
 
 	"locating": "Locating",
-	"decompressing": "Decompressing {progress}",
 	"reading_metadata": "Reading Metadata",
 
 	"publish_icon": "Publish New Icon (Will NOT update the addon)",

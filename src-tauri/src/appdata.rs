@@ -8,7 +8,7 @@ use std::{
 };
 
 use crate::{
-	gma::{ExtractDestination, ExtractionOverwriteMode},
+	extract::{ExtractDestination, ExtractionOverwriteMode},
 	webview_emit, RwLockCow,
 };
 
@@ -85,8 +85,6 @@ pub struct Settings {
 	pub destinations: Vec<PathBuf>,
 	pub create_folder_on_extract: bool,
 
-	pub ignore_globs: Vec<String>,
-
 	pub my_workshop_local_paths: HashMap<PublishedFileId, PathBuf>,
 	pub upscale_addon_icon: bool,
 
@@ -115,7 +113,6 @@ impl Default for Settings {
 			destinations: Vec::new(),
 			create_folder_on_extract: true,
 
-			ignore_globs: Vec::new(),
 			my_workshop_local_paths: HashMap::new(),
 			upscale_addon_icon: true,
 
@@ -172,11 +169,6 @@ impl Settings {
 			}
 			ExtractDestination::Downloads => {
 				if app_data!().downloads_dir().is_none() {
-					self.extract_destination = ExtractDestination::default();
-				}
-			}
-			ExtractDestination::Addons => {
-				if app_data!().sbox_dir().is_none() {
 					self.extract_destination = ExtractDestination::default();
 				}
 			}
@@ -312,9 +304,6 @@ impl<R: tauri::Runtime> tauri::plugin::Plugin<R> for Plugin {
 		sanitized.sanitize();
 		*app_data!().settings.write() = sanitized;
 
-		let mut default_ignore: Vec<String> = crate::gma::DEFAULT_IGNORE.iter().map(|x| x.to_string()).collect();
-		default_ignore.sort();
-
 		app_data!().open_count.increment();
 
 		Some(
@@ -329,11 +318,6 @@ impl<R: tauri::Runtime> tauri::plugin::Plugin<R> for Plugin {
 					&crate::escape_single_quoted_json(
 						serde_json::ser::to_string(&crate::WorkshopItem::from(steamworks::PublishedFileId(0))).unwrap(),
 					),
-					1,
-				)
-				.replacen(
-					"{$_DEFAULT_IGNORE_GLOBS_$}",
-					&crate::escape_single_quoted_json(serde_json::ser::to_string(&default_ignore).unwrap()),
 					1,
 				)
 				.replacen("{$_PATH_SEPARATOR_$}", &serde_json::ser::to_string(&PATH_SEPARATOR).unwrap(), 1),

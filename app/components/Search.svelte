@@ -6,7 +6,7 @@
 	import Loading from './Loading.svelte';
 	import { Steam } from '../steam';
 	import Dead from './Dead.svelte';
-	import PreviewGMA from './PreviewGMA.svelte';
+	import PreviewAddon from './PreviewAddon.svelte';
 	import PreparePublish from './PreparePublish.svelte';
 	import { writable } from 'svelte/store';
 
@@ -72,7 +72,7 @@
 	function openResult(result) {
 		switch(result.source) {
 			case 'installed_addons': {
-				previewGMA(
+				previewAddon(
 					result.association[1] ? Steam.getWorkshopAddon(result.association[1]) : null,
 					result.association[0] ? Steam.getAddon(result.association[0]).then(addon => addon.installed) : null
 				);
@@ -88,10 +88,10 @@
 		}
 	}
 
-	let previewingGMA = false;
+	let previewingAddon = false;
 	const promises = writable([new Promise(() => {}), new Promise(() => {})]);
-	function previewGMA(workshop, installed) {
-		previewingGMA = true;
+	function previewAddon(workshop, installed) {
+		previewingAddon = true;
 		$promises = [workshop, installed];
 	}
 
@@ -107,7 +107,7 @@
 	}
 </script>
 
-<PreviewGMA active={previewingGMA} {promises} cancel={() => previewingGMA = false}/>
+<PreviewAddon active={previewingAddon} {promises} cancel={() => previewingAddon = false}/>
 
 <PreparePublish {preparePublish} {updatingAddon}/>
 

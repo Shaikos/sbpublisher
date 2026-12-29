@@ -9,7 +9,7 @@
 	import Loading from '../components/Loading.svelte';
 	import Dead from '../components/Dead.svelte';
 	import { Steam } from '../steam';
-	import PreviewGMA from '../components/PreviewGMA.svelte';
+	import PreviewAddon from '../components/PreviewAddon.svelte';
 	import { registerContext } from '../components/ContextMenu.svelte';
 
 	let workshopDataIndex = [];
@@ -463,13 +463,13 @@
 		return addon;
 	}
 
-	let previewingGMA = false;
+	let previewingAddon = false;
 	const promises = writable([new Promise(() => {}), new Promise(() => {})]);
 	async function openHoveredAddon(e) {
 		let addon = findHoveredAddon(e, false);
 		selectHoveredSquare();
 		if (addon) {
-			previewingGMA = true;
+			previewingAddon = true;
 			$promises = [addon.installed.id ? Steam.getWorkshopAddon(addon.installed.id) : null, Promise.resolve(addon.installed)];
 		}
 	}
@@ -510,7 +510,7 @@
 
 <svelte:window on:resize={resized}/>
 
-<PreviewGMA active={previewingGMA} {promises} cancel={() => previewingGMA = false}/>
+<PreviewAddon active={previewingAddon} {promises} cancel={() => previewingAddon = false}/>
 
 <div id="popper-content" bind:this={popperContent}>
 	<div class="popper-content">

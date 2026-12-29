@@ -8,7 +8,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy } from 'svelte';
-	import { Transaction } from '../transactions.js';
+	import { startExtraction } from '../extraction.js';
 	import Loading from './Loading.svelte';
 	import Modal from './Modal.svelte';
 	import Addon from './Addon.svelte';
@@ -23,34 +23,17 @@
 	let subscriptions = [];
 	onDestroy(() => subscriptions.forEach(subscription => subscription()));
 
-	let gmaSize;
-	let gmaPath;
+	let addonSize;
+	let addonPath;
 	let entriesList = writable([]);
 
-	function extractEntry(entryPath) {
-		if (!gmaPath) return;
-		invoke('extract_preview_entry', { gmaPath, entryPath })
-			.then(transactionId => new Transaction(transactionId, transaction => {
-				return $_('extracting_progress', { values: {
-					pct: transaction.progress,
-					data: filesize((transaction.progress / 100) * gmaSize),
-					dataTotal: filesize(gmaSize)
-				}});
-			}));
+	function openEntry(file) {
+		if (addonPath) invoke('open_addon_file', { path: addonPath, file });
 	}
 
-	function extractGMA(dest) {
+	function extractAddon(dest) {
 		destinationSelect = false;
-
-		if (!gmaPath) return;
-		invoke('extract_preview_gma', { gmaPath, dest })
-			.then(transactionId => new Transaction(transactionId, transaction => {
-				return $_('extracting_progress', { values: {
-					pct: transaction.progress,
-					data: filesize((transaction.progress / 100) * gmaSize),
-					dataTotal: filesize(gmaSize)
-				}});
-			}));
+		if (addonPath) startExtraction(addonPath, addonSize, dest);
 	}
 
 	let destinationSelect = false;
@@ -59,95 +42,83 @@
 	}
 
 	let addon = new Promise(() => {});
-	async function updateEntries(workshop, gma) {
-		gmaPath = gma?.path ?? workshop?.localFile ?? null;
-		if (gmaPath) {
-			$entriesList = Object.values(await invoke('preview_gma', { path: gmaPath }));
+	async function updateEntries(workshop, installed) {
+		const path = installed?.path ?? workshop?.localFile ?? null;
+		addonPath = path;
+		addonSize = installed?.size ?? workshop?.size ?? 0;
+		$entriesList = [];
+		if (path) {
+			const files = await invoke('list_addon_files', { path }).catch(() => []);
+			// Another addon may have been opened since
+			if (addonPath === path) $entriesList = files;
 		}
-		gmaSize = gma?.size ?? workshop?.size ?? 0;
 	}
+	let opened = 0;
 	function updatePromises(promises) {
-		const [workshop, gma] = promises;
+		const [workshop, installed] = promises;
+		const current = ++opened;
 
 		let workshopData = null;
-		let gmaData = null;
+		let installedData = null;
 
-		workshop.then(data => {
+		workshop?.then(data => {
+			if (current !== opened) return data;
 			workshopData = data;
-			addon = Promise.resolve([workshopData, gmaData]);
-			updateEntries(workshopData, gmaData);
+			addon = Promise.resolve([workshopData, installedData]);
+			updateEntries(workshopData, installedData);
 			return data;
 		});
 
-		gma.then(data => {
-			gmaData = data;
-			addon = Promise.resolve([workshopData, gmaData]);
-			updateEntries(workshopData, gmaData);
+		installed?.then(data => {
+			if (current !== opened) return data;
+			installedData = data;
+			addon = Promise.resolve([workshopData, installedData]);
+			updateEntries(workshopData, installedData);
 			return data;
 		});
 	}
 	updatePromises($promises);
 	onDestroy(promises.subscribe(updatePromises));
 
-	function open() {
-		invoke('open_file_location', { path: gmaPath });
+	/** The kind of item first. Tags like `target_ident:facepunch.sandbox` are for the game, not for people. */
+	function tagsOf(workshop, installed) {
+		const tags = [installed?.type, ...(workshop?.tags ?? [])].filter(tag => tag && !tag.includes(':'));
+		return tags.filter((tag, i) => tags.findIndex(other => other.toLowerCase() === tag.toLowerCase()) === i);
 	}
 
-	async function interceptCancel() {
-		await invoke('preview_gma', { path: null });
+	function open() {
+		invoke('open_file_location', { path: addonPath });
+	}
+
+	function interceptCancel() {
 		destinationSelect = false;
 		cancel();
 	}
 </script>
 
-<Modal id="gma-preview" {active} cancel={interceptCancel}>
+<Modal id="addon-preview" {active} cancel={interceptCancel}>
 	{#await addon}
 		<Loading size="2rem"/>
-	{:then [workshop, gma]}
-		{#if !workshop && !gma}
+	{:then [workshop, installed]}
+		{#if !workshop && !installed}
 			<Dead size="2rem"/>
 		{:else}
 			<div id="content">
 				<div id="sidebar">
 					<div class="extract-btn" on:click={chooseDestination}>{$_('extract')}</div>
 					<div id="addon" class="hide-scroll">
-						<div><Addon previewing={true} workshopData={$promises[0]} installedData={$promises[1]} fallbackName={gma ? (gma.name ?? gma.extracted_name) : null}/></div>
-						{#if workshop}
-							<div id="tags">
-								{#if workshop.tags}
-									{#if gma && gma.type && workshop.tags.indexOf(gma.type.toLowerCase()) !== -1}
-										<div class="tag {gma.type.toLowerCase()}">{gma.type}</div>
-									{/if}
-									{#each workshop.tags as tag}
-										<div class="tag {tag.toLowerCase()}">{tag}</div>
-									{/each}
-								{/if}
-								{#if gma && gma.tags}
-									{#each gma.tags as tag}
-										{#if !workshop.tags || workshop.tags.indexOf(tag) !== -1}
-											<div class="tag {tag.toLowerCase()}">{tag}</div>
-										{/if}
-									{/each}
-								{/if}
-							</div>
-						{:else if gma}
-							{#if gma.tags}
-								<div id="tags">
-									{#if gma.type && gma.tags.indexOf(gma.type.toLowerCase()) !== -1}
-										<div class="tag {gma.type.toLowerCase()}">{gma.type}</div>
-									{/if}
-									{#each gma.tags as tag}
-										<div class="tag {tag.toLowerCase()}">{tag}</div>
-									{/each}
-								</div>
-							{/if}
-						{/if}
+						<div><Addon previewing={true} workshopData={$promises[0]} installedData={$promises[1]} fallbackName={installed ? (installed.title ?? installed.extractedName) : null}/></div>
+						<div id="tags">
+							{#each tagsOf(workshop, installed) as tag}
+								<div class="tag {tag.toLowerCase()}">{tag}</div>
+							{/each}
+						</div>
 						<table id="addon-info">
 							<tbody>
-								{#if gma && gma.size > 0}
+								{#if installed && installed.size > 0}
 									<tr>
 										<th>{$_('size')}</th>
-										<td>{filesize(gma.size)}</td>
+										<td>{filesize(installed.size)}</td>
 									</tr>
 								{:else if workshop && workshop.size > 0}
 									<tr>
@@ -209,8 +180,8 @@
 								{/if}
 							</tbody>
 						</table>
-						{#if (gma && gma.id) || workshop}
-							<div id="ws-link"><a class="color" href="https://steamcommunity.com/sharedfiles/filedetails/?id={gma?.id ?? workshop.id}" target="_blank">{$_('steam_workshop')}<LinkOut size=".8rem"/></a></div>
+						{#if (installed && installed.id) || workshop}
+							<div id="ws-link"><a class="color" href="https://steamcommunity.com/sharedfiles/filedetails/?id={installed?.id ?? workshop.id}" target="_blank">{$_('steam_workshop')}<LinkOut size=".8rem"/></a></div>
 						{/if}
 						{#if workshop && workshop.description}
 							<p id="description" class="select">{workshop.description}</p>
@@ -218,41 +189,41 @@
 					</div>
 				</div>
 
-				{#if gma || workshop.localFile}
-					<FileBrowser browsePath={gmaPath} {entriesList} {open} openEntry={extractEntry} size={gmaSize}/>
+				{#if installed || workshop.localFile}
+					<FileBrowser browsePath={addonPath} {entriesList} {open} {openEntry} size={addonSize}/>
 				{:else}
 					<Dead size="2rem"/>
 				{/if}
 			</div>
 
-			<DestinationSelect active={destinationSelect} cancel={() => destinationSelect = false} callback={extractGMA} text={$_('extract')} extractedName={gma?.extractedName} />
+			<DestinationSelect active={destinationSelect} cancel={() => destinationSelect = false} callback={extractAddon} text={$_('extract')} extractedName={installed?.extractedName} />
 		{/if}
 	{/await}
 </Modal>
 
 <style>
-	:global(#gma-preview > .hide-scroll) {
+	:global(#addon-preview > .hide-scroll) {
 		max-width: 100%;
    		max-height: 100%;
 		width: 63rem;
 		height: 44rem;
 	}
 	@media (max-width: 63rem), (max-height: 44rem) {
-		:global(#gma-preview > .hide-scroll) {
+		:global(#addon-preview > .hide-scroll) {
 			width: 100%;
 			height: 100%;
 		}
 	}
-	:global(#gma-preview) #content {
+	:global(#addon-preview) #content {
 		display: flex;
 		background-color: #131313;
 		height: 100%;
 		box-shadow: rgba(0, 0, 0, .24) 0px 3px 8px;
 	}
-	:global(#gma-preview > div > .dead), :global(#gma-preview > div > .loading) {
+	:global(#addon-preview > div > .dead), :global(#addon-preview > div > .loading) {
 		position: absolute;
 	}
-	:global(#gma-preview > div) {
+	:global(#addon-preview > div) {
 		border-top-left-radius: 0 !important;
 	}
 
@@ -307,7 +278,7 @@
 		margin-left: .2rem;
 	}
 
-	:global(#gma-preview) #sidebar {
+	:global(#addon-preview) #sidebar {
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;

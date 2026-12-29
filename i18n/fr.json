@@ -5,7 +5,7 @@
 	"loading": "Chargement...",
 	"gmod_dir": {
 		"name": "Répertoire de s&box",
-		"fail": "Impossible de trouver le répertoire d'installation de s&box spécifié.\nVérifiez si le répertoire contient bien un dossier bin/ avec gmad et gmpublish."
+		"fail": "Ce n'est pas le dossier de s&box.\nIl doit contenir sbox.exe."
 	},
 	"greetings": {
 		"morning": "Bonjour, {name} !",
@@ -23,9 +23,7 @@
 	"showing_num_addons": "Affichage de {num} sur {total} addons",
 	"extract_where_to": "Destination",
 	"extract_overwrite_warning": "Les fichiers existants seront remplacés.",
-	"extract_open_tip": "Le GMA sera extrait vers un répertoire temporaire pour être ouvert.",
 	"browse": "Parcourir...",
-	"addons_folder": "Addons",
 	"downloads_folder": "Téléchargements",
 	"open": "Ouvrir",
 	"create_folder": "Créer un dossier",
@@ -89,10 +87,9 @@
 	"downloader": "Téléchargeur",
 	"download-input": "Collez les ID Workshop, liens ou collections ici...",
 	"download-input-tip": "ASTUCE : Vous pouvez coller des éléments délimités par des virgules ou des retours à la ligne !",
-	"downloading": "Téléchargement de",
+	"downloading": "Téléchargement",
 	"log": "Journal d'évènements",
 	"waiting": "En attente",
-	"extraction_tip": "ASTUCE : Vous pouvez glisser-déposer des fichiers GMA sur cet écran pour les extraire directement.",
 	"set_destination": "Définir la destination",
 
 	"addon": "Addon",
@@ -154,7 +151,7 @@
 			"recycle": "Recycler",
 			"delete": "Supprimer",
 			"overwrite": "Écraser",
-			"tooltip": "Lors de l'extraction de GMAs, que doit faire sbpublisher si le répertoire de destination existe déjà ?"
+			"hint": "Lors de l'extraction d'un addon, que doit faire sbpublisher si son dossier existe déjà suite à une extraction précédente ?"
 		},
 
 		"accessibility": {
@@ -165,10 +162,7 @@
 		}
 	},
 
-	"gma_type_name": "Addon s&box compressé",
-	"downloading_tip": "Vous pouvez faire glisser des liens Steam Workshop sur cet écran pour les télécharger et les extraire.",
 	"open_workshop": "Ouvrir le Workshop",
-	"bulk_extract_gmas": "Extraction en vrac des GMAs",
 	"error": "Erreur",
 	"queued": "En attente",
 	"remove_all": "Tout retirer",
@@ -177,24 +171,22 @@
 	"ERR_UNKNOWN": "Erreur inconnue",
 	"ERR_NO_ADDONS_FOUND": "Aucun addon trouvé",
 	"ERR_STEAM_ERROR": "Erreur Steam : {data}",
-	"ERR_WHITELIST": "Ces entrées ne respectent pas la liste blanche des types et emplacements de fichiers. Si c'est inattendu, votre addon a probablement une structure de fichiers incorrecte.\n\nSi vous souhaitez filtrer ces types de fichiers de vos GMAs, ajoutez-les aux Modèles de fichiers ignorés.\n\n{data}",
 	"ERR_IO_ERROR": "Erreur E/S",
 	"ERR_PATH_IO_ERROR": "Erreur E/S ({data})",
-	"ERR_GMA_FORMAT_ERROR": "Fichier GMA corrompu",
-	"ERR_GMA_INVALID_HEADER": "Fichier GMA invalide",
-	"ERR_GMA_ENTRY_NOT_FOUND": "Entrée introuvable",
+	"extract_temp_tip": "L'addon sera copié dans un dossier TEMPORAIRE, puis ouvert.",
+	"bulk_extract_addons": "Extraire des dossiers d'addons installés",
+	"ERR_SBOX_DESTINATION_OVERLAP": "La destination ne peut pas être le dossier de l'addon, ni le contenir",
+	"ERR_SBOX_NOT_AN_ITEM": "Ce dossier n'est pas un addon s&box installé",
+	"ERR_ITEM_WRONG_GAME": "Cet objet n'est pas pour s&box",
 	"ERR_DOWNLOAD_MISSING": "Téléchargé, mais des fichiers sont manquants",
 	"ERR_ICON_TOO_LARGE": "Icône trop volumineuse (> 1 Mo)",
 	"ERR_ICON_TOO_SMALL": "Icône trop petite (< 16 o)",
 	"ERR_ICON_INVALID_FORMAT": "L'icône doit être au format JPG, PNG ou GIF.",
-	"ERR_LZMA": "Erreur de compression LZMA",
 	"ERR_DOWNLOAD_FAILED": "Échec du téléchargement",
 	"ERR_ITEM_NOT_FOUND": "Article introuvable",
 	"ERR_ITEM_INACCESSIBLE": "Article inaccessible",
 	"ERR_INVALID_CONTENT_PATH": "Le chemin spécifié n'existe pas, n'est pas un répertoire ou les permissions sont insuffisantes.",
-	"ERR_MULTIPLE_GMAS": "Plusieurs fichiers GMA trouvés dans ce chemin.",
 	"ERR_IMAGE_ERROR": "Erreur d'image : {data}",
-	"ERR_DUPLICATE_ENTRIES": "Doublon détecté ({data}). Tous les chemins doivent être uniques et en minuscules.",
 	"ERR_NO_ENTRIES": "Aucune entrée trouvée dans ce chemin.",
 	"ERR_WORKSHOP_LEGAL_AGREEMENT": "Accord juridique du Workshop non accepté.",
 
@@ -266,7 +258,6 @@
 	"open_count": "Vous avez ouvert sbpublisher {count} fois ! Félicitations !",
 	"enjoying_gmpublisher": "Vous appréciez sbpublisher ?",
 	"github_star_plz_i_need_a_job_maybe": "Si vous avez un compte GitHub, n'hésitez pas à laisser une étoile sur le %dépôt GitHub% si mon travail vous aide :D",
-	"vscode_glua_enhanced": "Si vous êtes développeur, mon extension %VSCode GLua Enhanced% pourrait vous intéresser.",
 
 	"copy_link": "Copier le lien",
 	"open_image": "Ouvrir l'image",
@@ -275,7 +266,6 @@
 	"sent_to_downloader": "Envoyé au téléchargeur",
 
 	"locating": "Localisation",
-	"decompressing": "Décompression {progress}",
 	"reading_metadata": "Lecture des métadonnées",
 
 	"publish_icon": "Publier une nouvelle icône (ne mettra PAS l'addon à jour)",
