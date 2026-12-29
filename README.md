@@ -56,10 +56,15 @@ Paste links, ids or whole collections.
 English and French are complete. German, Spanish, Korean, Dutch, Polish, Portuguese (Brazil), Russian, Turkish, Ukrainian and
 Chinese come from gmpublisher, with some texts still in English.
 
+
 ## ❓ What it doesn't do
 
 * Games, maps and clothing can't be published: use the s&box editor.
 * Models, materials and scenes must have been compiled by the editor first.
+
+## 🤖
+
+I used AI tools to help build sbpublisher.
 
 ## ❤️ Credits
 
