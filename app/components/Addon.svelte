@@ -8,7 +8,7 @@
 	import { registerContext } from './ContextMenu.svelte';
 	import { onMount } from 'svelte';
 
-	// TODO merge workshop and gma promises?
+	// TODO merge workshop and installed promises?
 
 	export let newAddon = false;
 	export let workshopData = null;
@@ -122,7 +122,7 @@
 				{#await installed}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{:then installed}
-					<div id="title" class="select">{installed.name ?? installed.extractedName}</div>
+					<div id="title" class="select">{installed.title ?? installed.extractedName}</div>
 				{:catch}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{/await}
@@ -132,7 +132,7 @@
 				{#await installed}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{:then installed}
-					<div id="title" class="select">{installed.name ?? installed.extractedName}</div>
+					<div id="title" class="select">{installed.title ?? installed.extractedName}</div>
 				{:catch}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{/await}

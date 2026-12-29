@@ -1,30 +1,13 @@
-use std::{collections::BinaryHeap, sync::Arc};
+use std::{cmp::Reverse, sync::Arc};
 
 use indexmap::IndexMap;
 use lazy_static::lazy_static;
 use rayon::ThreadPool;
-use steamworks::PublishedFileId;
-
-use serde::Serialize;
-
-use crate::{game_addons, transaction, transactions::Transaction, webview::Addon};
+use crate::{transactions::Transaction, webview::Addon};
 
 lazy_static! {
 	static ref THREAD_POOL: ThreadPool = thread_pool!(4);
 	static ref ANALYZER_THREAD_POOL: ThreadPool = thread_pool!();
-}
-
-#[derive(Debug, Serialize, Clone, PartialEq, Eq, derive_more::Deref)]
-struct AnalyzedAddon(Arc<Addon>);
-impl PartialOrd for AnalyzedAddon {
-	fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-		self.0.installed().size.partial_cmp(&other.0.installed().size).map(|x| x.reverse())
-	}
-}
-impl Ord for AnalyzedAddon {
-	fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-		self.0.installed().id.cmp(&other.0.installed().id).reverse()
-	}
 }
 
 // https://www.win.tue.nl/~vanwijk/stm.pdf
@@ -172,7 +155,8 @@ impl AddonSizeAnalyzer {
 		THREAD_POOL.spawn(move || {
 			transaction.status("FS_ANALYZER_DISCOVERING");
 
-			let addons = game_addons!().get_addons().clone();
+			let mut addons = game_addons!().get_addons().clone();
+			addons.retain(|addon| addon.installed().size > 0); // They have no area
 			if addons.is_empty() {
 				transaction.error("ERR_NO_ADDONS_FOUND", turbonone!());
 				return;
@@ -203,69 +187,44 @@ impl AddonSizeAnalyzer {
 		transaction_ref
 	}
 
-	fn count(&'static self, addons: Vec<Arc<Addon>>, transaction: &Transaction) -> (Vec<AnalyzedAddon>, u64) {
-		let mut ids: Vec<PublishedFileId> = Vec::with_capacity(addons.len());
-		let mut sorted_addons = BinaryHeap::with_capacity(addons.len());
+	fn count(&'static self, mut addons: Vec<Arc<Addon>>, transaction: &Transaction) -> (Vec<Arc<Addon>>, u64) {
+		let total_size = addons.iter().map(|addon| addon.installed().size).sum();
+		steam!().fetch_workshop_items(addons.iter().filter_map(|addon| addon.installed().id).collect());
 
-		let mut total_size = 0;
-		let total = addons.len() as f64;
-		for (i, gma) in addons.into_iter().enumerate() {
-			total_size += gma.installed().size;
-
-			if let Some(ref id) = gma.installed().id {
-				ids.push(*id);
-			}
-
-			sorted_addons.push(AnalyzedAddon(gma));
-			transaction.progress(((i as f64) / total) / 3.);
-		}
-
-		steam!().fetch_workshop_items(ids);
-
-		(sorted_addons.into_sorted_vec(), total_size)
+		addons.sort_by_key(|addon| Reverse(addon.installed().size));
+		transaction.progress(1. / 3.);
+		(addons, total_size)
 	}
 
-	fn taggify(&self, gma_files: Vec<AnalyzedAddon>, w: f64, h: f64, total_size: u64, transaction: &Transaction) -> TreeMap {
+	fn taggify(&self, addons: Vec<Arc<Addon>>, w: f64, h: f64, total_size: u64, transaction: &Transaction) -> TreeMap {
 		use indexmap::map::Entry::{Occupied, Vacant};
 
 		let mut master_treemap = TreeMap::new(w, h);
 
-		let total_files = gma_files.len() as f64;
+		let total_files = addons.len() as f64;
 
 		let mut tag_total_sizes: IndexMap<String, f64> = IndexMap::new();
 		let mut tag_sizes: IndexMap<String, Vec<f64>> = IndexMap::new();
 		let mut tag_data: IndexMap<String, Vec<TaggedTreeMapData>> = IndexMap::new();
-		for (i, gma) in gma_files.into_iter().enumerate() {
-			let metadata = gma.installed().metadata.as_ref().unwrap();
-			let tag = metadata
-				.addon_type()
-				.or_else(|| {
-					if let Some(tags) = metadata.tags() {
-						if !tags.is_empty() {
-							return Some(tags.get(1).unwrap());
-						}
-					}
-					None
-				})
-				.unwrap_or("addon")
-				.to_lowercase();
+		for (i, addon) in addons.into_iter().enumerate() {
+			let tag = addon.installed().kind.as_deref().unwrap_or("other").to_lowercase();
 
 			match tag_data.entry(tag.clone()) {
 				Occupied(mut o) => {
 					let total_tag_sizes = tag_total_sizes.get_mut(&tag).unwrap();
-					*total_tag_sizes += gma.installed().size as f64;
+					*total_tag_sizes += addon.installed().size as f64;
 
-					tag_sizes.get_mut(&tag).unwrap().push(gma.installed().size as f64);
+					tag_sizes.get_mut(&tag).unwrap().push(addon.installed().size as f64);
 
-					let gma_files = o.get_mut();
-					gma_files.push(Some((Some(Box::new(gma)), None)));
+					let addons = o.get_mut();
+					addons.push(Some((Some(Box::new(addon)), None)));
 				}
 				Vacant(v) => {
-					tag_total_sizes.insert(tag.clone(), gma.installed().size as f64);
+					tag_total_sizes.insert(tag.clone(), addon.installed().size as f64);
 
-					tag_sizes.insert(tag, vec![gma.installed().size as f64]);
+					tag_sizes.insert(tag, vec![addon.installed().size as f64]);
 
-					v.insert(vec![Some((Some(Box::new(gma)), None))]);
+					v.insert(vec![Some((Some(Box::new(addon)), None))]);
 				}
 			}
 

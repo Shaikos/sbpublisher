@@ -17,6 +17,7 @@
 	import { playSound } from '../sounds';
 	import DownloaderJob from '../components/DownloaderJob.svelte';
 	import { Steam } from '../steam';
+	import { workshopIds } from '../workshopLinks';
 	import { writable } from 'svelte/store';
 
 	let extractingJobs = [];
@@ -92,15 +93,15 @@
 						job.path = event.data;
 					} else if (event.stream) {
 
-						const [gmaName, size] = event.data;
+						const [title, size] = event.data;
 
-						if (gmaName) {
-							job.fileName = gmaName;
+						if (title) {
+							job.fileName = title;
 						} else if (srcPath) {
-							Steam.getAddon(srcPath).then(gma => {
-								if (gma?.installed?.title) {
-									if (gma.installed.ws_id && !job.ws_id) job.ws_id = gma.installed.ws_id;
-									job.fileName = gma.installed.title;
+							Steam.getAddon(srcPath).then(addon => {
+								if (addon?.installed?.title) {
+									if (addon.installed.id && !job.ws_id) job.ws_id = addon.installed.id;
+									job.fileName = addon.installed.title;
 									extractingJobs = extractingJobs;
 								}
 							});
@@ -129,28 +130,22 @@
 		}
 	}
 
-	const RE_DELIMETERS = /(?:, *|\n+|\t+| +)/g;
-	const RE_WORKSHOP_ID = /^(\d+)|(?:https?:\/\/(?:www\.)?steamcommunity\.com\/(?:sharedfiles\/filedetails|workshop(?:\/filedetails)?)(?:\/?.*(?:\?|&)id=(\d+)(?=$|&)|\/(\d+)$))/gmi;
 	function parseInput(e) {
 		let input = this.value;
 		if (e.clipboardData) {
 			input = e.clipboardData.getData('text') ?? '';
 		}
-		input = input.trim().replace(RE_DELIMETERS, '\n');
-		if (input.length === 0) {
+		if (input.trim().length === 0) {
 			this.classList.remove('error');
 			return;
 		}
 
-		var ids = {};
-		var result;
-		while ((result = RE_WORKSHOP_ID.exec(input)) !== null) {
-			const id = result[1] ?? result[2] ?? result[3];
-			if (!id || id in ids || !parseInt(id)) continue;
-			ids[id] = true;
+		const ids = workshopIds(input);
+		if (ids.length === 0) {
+			this.classList.add('error');
+			return;
 		}
 
-		var ids = Object.keys(ids);
 		if (e.clipboardData) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -159,7 +154,7 @@
 		this.classList.remove('error');
 		this.value = '';
 
-		invoke('workshop_download', { ids: ids.map(id => parseInt(id)) });
+		invoke('workshop_download', { ids });
 
 		playSound('success');
 	}
@@ -198,16 +193,10 @@
 		pushTransaction(JOB_TYPE_DOWNLOAD, [new Transaction(transaction_id)]);
 	});
 
-	function browseGMA() {
-		dialog.open({
-			multiple: true,
-			filters: [{
-				name: $_('gma_type_name'),
-				extensions: ['gma']
-			}]
-		}).then(files => {
-			if (files && files.length > 0) {
-				invoke('downloader_extract_gmas', { paths: files });
+	function browseAddons() {
+		dialog.open({ directory: true, multiple: true }).then(paths => {
+			if (paths && paths.length > 0) {
+				invoke('extract_addons', { paths });
 			}
 		});
 	}
@@ -239,7 +228,7 @@
 
 <main class="hide-scroll">
 	<div id="top-controls">
-		<div id="download" class="icon-button" on:click={browseGMA} use:tippyFollow={$_('bulk_extract_gmas')}>
+		<div id="download" class="icon-button" on:click={browseAddons} use:tippyFollow={$_('bulk_extract_addons')}>
 			<Folder size="1.2rem"/>
 		</div>
 		<div id="download-input-container">
@@ -275,8 +264,7 @@
 									<div>
 										<div><img src="/img/dog_sleep.gif"/></div>
 										<div>{$_('waiting')}</div>
-										<!--<div class="tip">{$_('downloading_tip')}</div>-->
-										<a href="https://steamcommunity.com/app/4000/workshop/" target="_blank"><div class="btn">{$_('open_workshop')}</div></a>
+										<a href="https://steamcommunity.com/app/590830/workshop/" target="_blank"><div class="btn">{$_('open_workshop')}</div></a>
 									</div>
 								</td>
 							</tr>
@@ -331,7 +319,6 @@
 									<div>
 										<div><img src="/img/dog_sleep.gif"/></div>
 										<div>{$_('waiting')}</div>
-										<!--<div class="tip">{$_('extraction_tip')}</div>-->
 										<div class="btn" on:click={openDestination}>{$_('set_destination')}</div>
 									</div>
 								</td>

@@ -1,12 +1,12 @@
-use std::{
-	fs::{self, File},
-	io::{Read, Write},
-	path::Path,
-};
+use std::{fs, path::Path};
 
 use tempfile::TempDir;
 
-use crate::{manifest::METADATA_FILE, Manifest, SboxError};
+use crate::{
+	copy::{copy_files, CopiedFile},
+	manifest::METADATA_FILE,
+	Manifest, SboxError,
+};
 
 /// The folder handed to Steam. It is deleted when this is dropped.
 #[derive(Debug)]
@@ -19,35 +19,18 @@ impl Staged {
 		temp: &Path,
 		manifest: &Manifest,
 		metadata: &str,
-		mut progress: impl FnMut(u64) -> bool,
+		progress: impl FnMut(u64) -> bool,
 	) -> Result<Option<Staged>, SboxError> {
 		fs::create_dir_all(temp).map_err(|error| SboxError::io(temp, error))?;
 		let staged = Staged(tempfile::Builder::new().prefix("publish-").tempdir_in(temp).map_err(|error| SboxError::io(temp, error))?);
 
-		let mut buffer = vec![0; 1024 * 1024];
-		let mut total = 0;
-		for file in &manifest.files {
-			let target = staged.path().join(&file.path);
-			let folder = target.parent().unwrap_or(staged.path());
-			fs::create_dir_all(folder).map_err(|error| SboxError::io(folder, error))?;
-
-			let mut input = File::open(&file.source).map_err(|error| SboxError::io(&file.source, error))?;
-			let mut output = File::create(&target).map_err(|error| SboxError::io(&target, error))?;
-			let start = total;
-			loop {
-				let read = input.read(&mut buffer).map_err(|error| SboxError::io(&file.source, error))?;
-				if read == 0 {
-					break;
-				}
-				output.write_all(&buffer[..read]).map_err(|error| SboxError::io(&target, error))?;
-				total += read as u64;
-				if !progress(total) {
-					return Ok(None);
-				}
-			}
-			if total - start != file.size {
-				return Err(SboxError::FileChanged(file.path.clone()));
-			}
+		let files = manifest.files.iter().map(|file| CopiedFile {
+			path: &file.path,
+			source: &file.source,
+			size: file.size,
+		});
+		if !copy_files(staged.path(), files, progress)? {
+			return Ok(None);
 		}
 
 		let target = staged.path().join(METADATA_FILE);

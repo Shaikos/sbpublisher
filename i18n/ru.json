@@ -1,12 +1,9 @@
 {
 	"LANGUAGE_NAME": "Русский",
-
-	"reset_settings": "Сбросить настройки",
 	"my_workshop": "Моя мастерская",
 	"loading": "Загрузка...",
 	"gmod_dir": {
-		"name": "Директория s&box",
-		"fail": "Не удалось найти указанную папку s&box.\nУбедитесь, что указанная директория содержит папку bin/, в которой gmad и gmpublish."
+		"name": "Директория s&box"
 	},
 	"greetings": {
 		"morning": "Доброе утро, {name}!",
@@ -23,9 +20,7 @@
 	"showing_num_addons": "Показано {num} из {total} дополнений",
 	"extract_where_to": "Куда?",
 	"extract_overwrite_warning": "Существующие файлы будут заменены.",
-	"extract_open_tip": "GMA-файл будет распакован в ВРЕМЕННУЮ папку и открыт.",
 	"browse": "Обзор...",
-	"addons_folder": "Дополнения",
 	"downloads_folder": "Загрузки",
 	"open": "Открыть",
 	"create_folder": "Создать папку",
@@ -44,7 +39,6 @@
 	"addon_type": "Тип",
 	"file_types": {
 		"folder": "Папка",
-
 		"vtf": "Формат текстур Valve",
 		"vmt": "Формат материалов Valve",
 		"map": "Карта",
@@ -62,7 +56,6 @@
 		"vvd": "Данные вершин модели",
 		"txt": "Текст",
 		"properties": "Свойства",
-
 		"audio": "Звук",
 		"image": "Изображение",
 		"unknown": "Неизвестно ({extension})"
@@ -74,49 +67,38 @@
 	"updated": "Обновлено",
 	"author": "Автор",
 	"open_addon_location": "Открыть папку дополнения",
-
 	"downloader": "Загрузчик",
 	"download-input": "Вставьте ID предметов, ссылки, коллекции сюда...",
 	"download-input-tip": "СОВЕТ: можно вставить сюда элементы, разделённые запятыми или новой строкой!",
 	"downloading": "Скачивание",
 	"log": "Отчёт",
 	"waiting": "Ожидание",
-	"extraction_tip": "СОВЕТ: можно перетащить GMA-файл сюда, чтобы распаковать его.",
 	"set_destination": "Выбрать назначение",
-
 	"addon": "Дополнение",
 	"speed": "Скорость",
 	"total_filesize": "Всего",
 	"progress": "Прогресс",
-
 	"LOG_DOWNLOAD_STARTED": "Скачивание начато для «{addon}»",
 	"LOG_DOWNLOAD_FINISHED": "Скачивание завершено для «{addon}» за {time}",
 	"LOG_DOWNLOAD_FAILED": "Не удалось скачать «{addon}» («{reason}»)",
-
 	"LOG_EXTRACT_STARTED": "Извлечение начато для «{addon}»",
 	"LOG_EXTRACT_FINISHED": "Извлечение завершено для «{addon}» за {time}",
 	"LOG_EXTRACT_FAILED": "Не удалось извлечь «{addon}» («{reason}»)",
-
 	"FS_ANALYZER_RENDERING": "Обработка...",
 	"FS_ANALYZER_SERIALIZING": "Сериализация...",
 	"FS_ANALYZER_STEAM": "Скачивание данных Steam...",
 	"FS_ANALYZER_COMPUTING": "Вычисление...",
 	"FS_ANALYZER_TAGGIFYING": "Назначение меток...",
-
 	"time_just_now": "Только что",
 	"click_to_open": "Нажмите, чтобы открыть!",
 	"content_generator": "Генератор содержания",
 	"installed_addons": "Установленные дополнения",
-
 	"steam_disconnected": "Отключён от серверов Steam",
 	"steam_connected": "Подключён к серверам Steam",
-
 	"publish_new": "Опубликовать новое...",
-
 	"settings": {
 		"saved": "Сохранено!",
 		"settings": "Настройки",
-
 		"paths": {
 			"paths": "Пути",
 			"user_data": "Путь к данным пользователя",
@@ -124,27 +106,22 @@
 			"temp": "Путь к временным файлам",
 			"downloads": "Путь загрузки"
 		},
-
 		"general": {
 			"general": "Общее",
 			"sounds": "Звуки"
 		},
-
 		"resets": {
 			"resets": "Сброс",
 			"settings": "Сброс настроек",
 			"clear_temp": "Очистить временные файлы",
 			"clear_user_data": "Очистить данные пользователя"
 		},
-
 		"extract_overwrite_mode": {
 			"extract_overwrite_mode": "Поведение при замене",
 			"recycle": "Поместить в корзину",
 			"delete": "Удалить",
-			"overwrite": "Заменить",
-			"tooltip": "Что должен делать sbpublisher при извлечении GMA, если каталог извлечения GMA уже существует (GMA уже был извлечён ранее)?"
+			"overwrite": "Заменить"
 		},
-
 		"accessibility": {
 			"accessibility": "Доступность",
 			"color_error": "Цвет ошибки",
@@ -152,47 +129,33 @@
 			"color_neutral": "Нейтральный цвет"
 		}
 	},
-
-	"gma_type_name": "Упакованное дополнение s&box",
-	"downloading_tip": "Вы можете перетащить ссылки из мастерской Steam сюда, чтобы скачать + извлечь их.",
 	"open_workshop": "Открыть мастерскую",
-	"bulk_extract_gmas": "Массовое извлечение GMA",
 	"error": "Ошибка",
 	"queued": "В очереди",
 	"remove_all": "Удалить все",
 	"open_all": "Открыть все",
-
 	"ERR_UNKNOWN": "Неизвестная ошибка",
 	"ERR_NO_ADDONS_FOUND": "Дополнения не найдены",
 	"ERR_STEAM_ERROR": "Ошибка Steam: {data}",
-	"ERR_WHITELIST": "Эти записи не проходят через белый список типов/расположения файлов. Если это произошло неожиданно, вероятно, ваше дополнение имеет неправильную структуру файлов.\n\nЕсли вы хотите отфильтровать эти типы файлов из ваших GMA, добавьте их в список игнорируемых шаблонов файлов.\n\n{data}",
 	"ERR_IO_ERROR": "Ошибка ввода/вывода",
 	"ERR_PATH_IO_ERROR": "Ошибка ввода/вывода ({data})",
-	"ERR_GMA_FORMAT_ERROR": "Повреждённый файл GMA",
-	"ERR_GMA_INVALID_HEADER": "Недопустимый файл GMA",
-	"ERR_GMA_ENTRY_NOT_FOUND": "Запись не найдена",
 	"ERR_DOWNLOAD_MISSING": "Скачано, но файлы отсутствуют",
 	"ERR_ICON_TOO_LARGE": "Изображение слишком большое (> 1 МБ)",
 	"ERR_ICON_TOO_SMALL": "Изображение слишком маленькое (< 16 Б)",
 	"ERR_ICON_INVALID_FORMAT": "Изображение должно быть в формате JPG, PNG или GIF",
-	"ERR_LZMA": "Ошибка LZMA-сжатия",
 	"ERR_DOWNLOAD_FAILED": "Скачивание не удалось",
 	"ERR_ITEM_NOT_FOUND": "Элемент не найден",
 	"ERR_ITEM_INACCESSIBLE": "Элемент недоступен",
 	"ERR_INVALID_CONTENT_PATH": "Данный путь к содержимому не существует, не является каталогом или у sbpublisher недостаточно прав для доступа к нему",
-	"ERR_MULTIPLE_GMAS": "В этом пути к содержимому найдено несколько файлов GMA",
 	"ERR_IMAGE_ERROR": "Ошибка изображения: {data}",
-	"ERR_DUPLICATE_ENTRIES": "В этом пути содержимого есть дублирующая запись ({data}). Все пути должны быть уникальными и со строчной буквы. Кста, я использую arch",
 	"ERR_NO_ENTRIES": "В этом пути содержимого нет записей.",
 	"ERR_WORKSHOP_LEGAL_AGREEMENT": "Юридическое соглашение мастерской не принято",
-
 	"icon_instructions": "Принимаемые форматы: JPG, PNG, GIF\nМакс. размер: 1 МБ\nРекомендуется: 512x512",
 	"addon_title": "Заголовок...",
 	"addon_path": "Путь к дополнению...",
 	"icon_file_pick": "Изображение мастерской",
 	"remove_icon": "Удалить изображение",
 	"update_addon_title_via_steam": "После публикации вы сможете изменить название своего дополнения на его странице в мастерской.",
-
 	"addon_types": {
 		"ServerContent": "Контент сервера",
 		"gamemode": "Режим игры",
@@ -205,11 +168,9 @@
 		"model": "Модель",
 		"entity": "Энтити"
 	},
-
 	"tag_1": "Метка 1",
 	"tag_2": "Метка 2",
 	"tag_3": "Метка 3",
-
 	"addon_tags": {
 		"fun": "Развлечение",
 		"roleplay": "Ролевая игра",
@@ -221,7 +182,6 @@
 		"comic": "Комикс",
 		"build": "Стройка"
 	},
-
 	"publish_exclamation": "Опубликовать!",
 	"update_exclamation": "Обновить!",
 	"add_ellipsis": "Добавить...",
@@ -234,7 +194,6 @@
 	"upscale_addon_icon": "Увеличить до 512x512",
 	"changelog": "Журнал изменений",
 	"update_warning": "Вы выпускаете ОБНОВЛЕНИЕ для {title} ({id})",
-
 	"PUBLISH_PACKING": "Упаковка {pct}% ({data} / {dataTotal})",
 	"PUBLISH_STARTING": "Начало публикации",
 	"PUBLISH_PREPARING_CONFIG": "Подготовка конфигурации",
@@ -243,7 +202,6 @@
 	"PUBLISH_UPLOADING_PREVIEW_FILE": "Загрузка файла изображения",
 	"PUBLISH_COMMITTING_CHANGES": "Принятие изменений",
 	"PUBLISH_PROCESSING_ICON": "Обработка изображения",
-
 	"subscriptions": "Подписки",
 	"unsubscribe": "Отписаться",
 	"unsubscribe_all": "Отписаться от всех",
@@ -254,19 +212,13 @@
 	"open_count": "Вы открыли sbpublisher {count} раз(а)! Поздравляем!",
 	"enjoying_gmpublisher": "Нравится sbpublisher?",
 	"github_star_plz_i_need_a_job_maybe": "Если у вас есть аккаунт на GitHub, то поставьте звёздочку на моём %репозитории на GitHub%, если моя работа помогла вам :D",
-	"vscode_glua_enhanced": "Если вы разработчик, вас также может заинтересовать моё расширение %VSCode GLua Enhanced%.",
-
 	"copy_link": "Скопировать ссылку",
 	"open_image": "Открыть изображение",
 	"copy_image_link": "Скопировать ссылку изображения",
 	"download": "Скачать",
 	"sent_to_downloader": "Отправлено в загрузчик",
-
 	"locating": "Нахождение",
-	"decompressing": "Распаковка {progress}",
 	"reading_metadata": "Считывание метаданных",
-
 	"publish_icon": "Опубликовать новое изображение (НЕ обновит дополнение)",
-
 	"copy_path": "Скопировать директорию"
 }

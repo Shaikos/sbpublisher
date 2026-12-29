@@ -6,7 +6,6 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import Modal from './Modal.svelte';
 	import * as dialog from '@tauri-apps/plugin-dialog';
-	import GmodLogo from './GmodLogo.svelte';
 
 	export let active;
 	export let text;
@@ -28,10 +27,6 @@
 		switch(this.dataset.dest) {
 			case 'tmp':
 				extractPath = [dest, trimPath(AppData.temp_dir) + PATH_SEPARATOR + 'sbpublisher', AppSettings.create_folder_on_extract];
-				break;
-
-			case 'addons':
-				extractPath = [dest, trimPath(AppData.sbox_dir) + PATH_SEPARATOR + 'garrysmod' + PATH_SEPARATOR + 'addons', AppSettings.create_folder_on_extract];
 				break;
 
 			case 'downloads':
@@ -108,13 +103,10 @@
 		if (!this.classList.contains('disabled')) {
 			switch (extractPath[0]) {
 				case 'browse':
-					return callback({'Directory': extractPath[1]});
+					return callback({ [forceCreateFolder || extractPath[2] ? 'NamedDirectory' : 'Directory']: extractPath[1] });
 
 				case 'tmp':
 					return callback('Temp');
-
-				case 'addons':
-					return callback('Addons');
 
 				case 'downloads':
 					return callback('Downloads');
@@ -144,14 +136,9 @@
 			<div>{$_('browse')}</div>
 		</div>
 
-		<div class="destination" class:disabled={!!!AppData.temp_dir} class:active={extractPath[0] === 'tmp'} use:tippy={$_('extract_open_tip')} on:mouseover={extractDestHover} on:click={updateExtractDest} on:mouseleave={extractDestHoverLeave} data-dest="tmp">
+		<div class="destination" class:disabled={!!!AppData.temp_dir} class:active={extractPath[0] === 'tmp'} use:tippy={$_('extract_temp_tip')} on:mouseover={extractDestHover} on:click={updateExtractDest} on:mouseleave={extractDestHoverLeave} data-dest="tmp">
 			<FolderAdd/>
 			<div>{$_('open')}</div>
-		</div>
-
-		<div class="destination" class:disabled={!!!AppData.sbox_dir} class:active={extractPath[0] === 'addons'} on:mouseover={extractDestHover} on:mouseleave={extractDestHoverLeave} on:click={updateExtractDest} data-dest="addons">
-			<GmodLogo/>
-			<div>{$_('addons_folder')}</div>
 		</div>
 
 		<div class="destination" class:disabled={!!!AppData.downloads_dir} class:active={extractPath[0] === 'downloads'} on:mouseover={extractDestHover} on:mouseleave={extractDestHoverLeave} on:click={updateExtractDest} data-dest="downloads">
@@ -188,7 +175,7 @@
 	#destinations {
 		display: grid;
 		grid-template-rows: 7rem;
-		grid-template-columns: 7rem 7rem 7rem 7rem;
+		grid-template-columns: repeat(3, 1fr);
 		grid-gap: 1rem;
 	}
 	#destinations .destination {
@@ -198,7 +185,6 @@
 		border: 1px solid #101010;
 		cursor: pointer;
 		height: 7rem;
-		width: 7rem;
 		padding: 1rem;
 		display: flex;
 		flex-direction: column;

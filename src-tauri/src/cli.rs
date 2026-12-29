@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-	gma::{ExtractDestination, ExtractGMAMut},
-	GMAFile,
+	extract::{extract, ExtractDestination},
+	game_addons::InstalledAddon,
 };
 
 lazy_static! {
@@ -24,78 +24,37 @@ pub(super) fn stdin() -> bool {
 	let matches = command
 	.version(env!("CARGO_PKG_VERSION"))
 	.author("William Venner <william@venner.io>")
-	.about("Publish, extract and work with GMA files")
+	.about("Copies installed s&box addons")
 	.args(&[
 		Arg::new("extract")
 		.short('e')
 		.long("extract")
-		.value_name("FILE")
-		.help("Extracts a .GMA file"),
-		//.conflicts_with_all(&["update", "in", "changes", "icon"]),
+		.value_name("FOLDER")
+		.help("Copies an installed item, from steamapps/workshop/content/590830"),
 
 		Arg::new("out")
 		.short('o')
 		.long("out")
 		.value_name("PATH")
-		.help("Sets the output path for extracting GMAs. Defaults to the temp directory.")
+		.help("The folder to copy the files to. Defaults to a new one in the temp directory, which is then opened.")
 		.requires("extract")
-		//.conflicts_with_all(&["update", "in", "changes", "icon"])
 	])
-	/*.args(&[
-		Arg::with_name("update")
-		.short('u')
-		.long("update")
-		.value_name("PublishedFileId")
-		.takes_value(true)
-		.help("Publishes an update.")
-		.requires("in")
-		.conflicts_with_all(&["out", "extract"]),
-
-		Arg::with_name("in")
-		.long("in")
-		.value_name("PATH")
-		.takes_value(true)
-		.help("Sets the directory the GMA for updating will be built from.")
-		.requires("update")
-		.conflicts_with_all(&["out", "extract"]),
-
-		Arg::with_name("changes")
-		.long("changes")
-		.value_name("CHANGES")
-		.takes_value(true)
-		.help("Sets the changelog for an update.")
-		.requires("update")
-		.conflicts_with_all(&["out", "extract"]),
-
-		Arg::with_name("icon")
-		.long("icon")
-		.value_name("PATH")
-		.takes_value(true)
-		.help("Path to a (max 1 MB) JPG/PNG/GIF file for Workshop preview image updating.")
-		.requires("update")
-		.conflicts_with_all(&["out", "extract"])
-	])*/
 	.get_matches();
 
-	dprintln!("{:#?}", matches);
-
-	if let Some(extract_path) = matches.get_one::<String>("extract") {
-		let extract_path = PathBuf::from(extract_path);
-
-		if !extract_path.is_file() {
-			std::eprintln!("Invalid GMA file path provided.");
-			return true;
-		}
-
-		if let Ok(mut gma) = GMAFile::open(extract_path) {
-			let dest = match matches.get_one::<String>("out") {
-				Some(out) => ExtractDestination::Directory(PathBuf::from(out)),
-				None => ExtractDestination::Temp,
-			};
-
-			if let Err(err) = gma.extract(dest, &transaction!(), true, true) {
-				std::eprintln!("Error: {:#?}", err);
+	if let Some(path) = matches.get_one::<String>("extract") {
+		let addon = match InstalledAddon::open(path.as_ref()) {
+			Ok(addon) if addon.is_known() => addon,
+			_ => {
+				std::eprintln!("This folder is not an installed s&box item.");
+				std::process::exit(1);
 			}
+		};
+		let out = matches.get_one::<String>("out");
+		let destination = out.map_or(ExtractDestination::Temp, |out| ExtractDestination::Directory(PathBuf::from(out)));
+		let Some(folder) = extract(&addon, &destination, &transaction!()) else { std::process::exit(1) };
+		std::println!("{}", folder.display());
+		if out.is_none() {
+			crate::path::open(folder);
 		}
 	}
 

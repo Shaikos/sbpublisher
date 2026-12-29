@@ -1,276 +1,125 @@
 use std::{
-	collections::{BinaryHeap, HashMap},
-	fs::DirEntry,
 	path::{Path, PathBuf},
 	sync::{
 		atomic::{AtomicU8, Ordering},
-		mpsc, Arc,
+		Arc,
 	},
-	time::SystemTime,
 };
 
-use lazy_static::lazy_static;
 use parking_lot::{MappedRwLockReadGuard, RwLock, RwLockReadGuard};
-use rayon::ThreadPool;
-use serde::ser::SerializeTuple;
+use rayon::prelude::*;
+use sbox_addon::{InstalledItem, SboxError};
+use serde::{ser::SerializeTuple, Serialize};
 use steamworks::PublishedFileId;
 
-use crate::{game_addons, gma::extract::ExtractGMAMut, webview::Addon, GMAFile};
+use crate::{webview::Addon, SBOX_APP_ID};
 
-lazy_static! {
-	static ref DISCOVERY_POOL: ThreadPool = thread_pool!(4);
+/// An item on this computer, as the interface sees it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledAddon {
+	pub path: PathBuf,
+	pub size: u64,
+	pub id: Option<PublishedFileId>,
+	pub title: Option<String>,
+	#[serde(rename = "type")]
+	pub kind: Option<String>,
+	/// The folder name of a copy.
+	pub extracted_name: String,
+	#[serde(skip)]
+	pub item: InstalledItem,
 }
 
-#[repr(u8)]
-enum Discovered {
-	No = 0,
-	Discovering = 1,
-	Yes = 2,
-}
-impl From<u8> for Discovered {
-	#[inline(always)]
-	fn from(n: u8) -> Self {
-		unsafe { std::mem::transmute(n) }
+impl InstalledAddon {
+	pub fn open(path: &Path) -> Result<InstalledAddon, SboxError> {
+		let path = dunce::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+		// Steam names the folders after the items
+		let id = path.file_name().and_then(|name| name.to_str()?.parse().ok()).filter(|id| *id != 0);
+		InstalledAddon::with_id(&path, id.map(PublishedFileId))
+	}
+
+	pub fn with_id(path: &Path, id: Option<PublishedFileId>) -> Result<InstalledAddon, SboxError> {
+		let item = InstalledItem::open(path)?;
+		Ok(InstalledAddon {
+			path: item.path.clone(),
+			size: item.size,
+			id,
+			title: item.title.clone(),
+			kind: item.kind.clone(),
+			extracted_name: item.folder_name(id.map(|id| id.0)),
+			item,
+		})
+	}
+
+	/// Whether this looks like an item, and not like any other folder.
+	pub fn is_known(&self) -> bool {
+		self.id.is_some() || self.kind.is_some()
 	}
 }
-impl From<Discovered> for u8 {
-	#[inline(always)]
-	fn from(val: Discovered) -> Self {
-		unsafe { std::mem::transmute(val) }
+impl PartialEq for InstalledAddon {
+	fn eq(&self, other: &Self) -> bool {
+		self.path == other.path
 	}
 }
+impl Eq for InstalledAddon {}
+impl PartialOrd for InstalledAddon {
+	fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+		Some(self.cmp(other))
+	}
+}
+/// The most recent first.
+impl Ord for InstalledAddon {
+	fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+		let modified = other.item.modified.cmp(&self.item.modified);
+		modified.then_with(|| self.path.cmp(&other.path))
+	}
+}
+
+/// The items in Steam's folder for the game.
+fn installed_in(content: &Path) -> Vec<InstalledAddon> {
+	let Ok(entries) = content.read_dir() else { return Vec::new() };
+	let folders: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+	let mut addons: Vec<_> = folders.par_iter().filter_map(|path| InstalledAddon::open(path).ok()).filter(|addon| addon.id.is_some()).collect();
+	addons.sort_unstable();
+	addons
+}
+
+const NOT_DISCOVERED: u8 = 0;
+const DISCOVERING: u8 = 1;
+const DISCOVERED: u8 = 2;
 
 #[derive(Debug)]
 pub struct GameAddons {
 	discovered: AtomicU8,
-	paths: RwLock<HashMap<PathBuf, Arc<Addon>>>,
-	pages: RwLock<Vec<Arc<Addon>>>,
-	external: RwLock<HashMap<PathBuf, Option<Arc<Addon>>>>,
+	addons: RwLock<Vec<Arc<Addon>>>,
 }
 
 impl GameAddons {
 	pub fn init() -> GameAddons {
 		GameAddons {
-			discovered: AtomicU8::new(Discovered::No.into()),
-			paths: RwLock::new(HashMap::new()),
-			pages: RwLock::new(Vec::new()),
-			external: RwLock::new(HashMap::new()),
+			discovered: AtomicU8::new(NOT_DISCOVERED),
+			addons: RwLock::new(Vec::new()),
 		}
-	}
-
-	fn gma_check(entry: Result<DirEntry, std::io::Error>) -> Option<(PathBuf, String)> {
-		let path = entry.ok()?.path();
-		if !path.is_file() {
-			return None;
-		}
-
-		let extension = path.extension()?.to_string_lossy().to_lowercase();
-		if extension != "gma" {
-			return None;
-		}
-
-		let file_name = path.file_name()?.to_string_lossy().to_string();
-
-		Some((path, file_name[..(file_name.len() - 4)].to_owned()))
-	}
-
-	pub fn get_ws_id<S: AsRef<str>>(_file_name: S) -> Option<PublishedFileId> {
-		let _file_name = _file_name.as_ref();
-		let file_name = _file_name.strip_prefix("ds_").unwrap_or(_file_name);
-
-		if let Ok(id) = str::parse::<u64>(file_name) {
-			return Some(PublishedFileId(id));
-		}
-
-		let id = GameAddons::extract_suffix_ws_id(file_name);
-		if id == 0 {
-			None
-		} else {
-			Some(PublishedFileId(id))
-		}
-	}
-
-	fn extract_suffix_ws_id<S: AsRef<str>>(file_name: S) -> u64 {
-		let mut id = 0u64;
-		for char in file_name.as_ref()
-			.chars()
-			.rev() // Reverse iterator so we're looking at the suffix (the PublishedFileId)
-			.take_while(|c| c.is_ascii_digit())
-			.collect::<Vec<char>>()
-			.into_iter()
-			.rev()
-		{
-			match id.checked_add(char::to_digit(char, 10).unwrap() as u64) {
-				None => return 0,
-				Some(id_op) => match 10_u64.checked_mul(id_op) {
-					None => return 0,
-					Some(id_op) => id = id_op,
-				},
-			}
-		}
-		id
-	}
-
-	fn get_workshop_content_dir<P: AsRef<Path>>(sbox: P) -> Option<PathBuf> {
-		Some(sbox.as_ref().parent()?.parent()?.join("workshop/content/590830"))
 	}
 
 	pub fn refresh(&self) {
-		self.discovered.store(Discovered::Discovering.into(), Ordering::Release);
+		self.discovered.store(DISCOVERING, Ordering::Release);
 
-		let mut sbox = if let Some(sbox) = app_data!().sbox_dir() {
-			sbox
-		} else {
-			*self.paths.write() = HashMap::new();
-			*self.pages.write() = Vec::new();
-
-			self.discovered.store(Discovered::No.into(), Ordering::Release);
+		// <library>/steamapps/common/sbox
+		let sbox = app_data!().sbox_dir();
+		let Some(steamapps) = sbox.as_deref().and_then(|sbox| sbox.parent()?.parent()) else {
+			self.addons.write().clear();
+			self.discovered.store(NOT_DISCOVERED, Ordering::Release);
 			return;
 		};
 
-		let workshop_content_dir = GameAddons::get_workshop_content_dir(&sbox);
-
-		let addons_dir = sbox.join("GarrysMod/addons");
-
-		sbox.push("GarrysMod/cache/workshop");
-		let cache_dir = sbox;
-
-		let (tx_metadata, rx_metadata) = mpsc::channel();
-		let (tx, rx) = mpsc::channel();
-
-		if let Some(workshop_content_dir) = workshop_content_dir {
-			let tx_workshop_content_metadata = tx_metadata.clone();
-			DISCOVERY_POOL.spawn(move || {
-				let addons = match workshop_content_dir.read_dir() {
-					Ok(addons) => addons,
-					Err(_) => return,
-				};
-
-				for (id, mut read_dir) in addons.filter_map(|entry| {
-					entry.ok().and_then(|entry| {
-						if entry.file_type().ok()?.is_dir() {
-							let read_dir = entry.path().read_dir().ok()?;
-							let id = entry.file_name().to_string_lossy().parse::<u64>().ok()?;
-							Some((id, read_dir))
-						} else {
-							None
-						}
-					})
-				}) {
-					if let Some(gma_path) = {
-						read_dir.find_map(|entry| {
-							entry.ok().and_then(|entry| {
-								if entry.file_type().ok()?.is_file() && entry.path().extension().and_then(|x| x.to_str())? == "gma" {
-									Some(entry.path().to_path_buf())
-								} else {
-									None
-								}
-							})
-						})
-					} {
-						tx_workshop_content_metadata
-							.send((gma_path, if id == 0 { None } else { Some(PublishedFileId(id)) }))
-							.unwrap();
-					}
-				}
-			});
-		}
-
-		let tx_addons_metadata = tx_metadata.clone();
-		DISCOVERY_POOL.spawn(move || {
-			let addons = match addons_dir.read_dir() {
-				Ok(addons) => addons,
-				Err(_) => return,
-			};
-
-			for (path, _file_name) in addons.filter_map(GameAddons::gma_check) {
-				let file_name = _file_name.strip_prefix("ds_").unwrap_or(&_file_name);
-				let id = GameAddons::extract_suffix_ws_id(file_name);
-
-				tx_addons_metadata
-					.send((path, if id == 0 { None } else { Some(PublishedFileId(id / 10)) }))
-					.unwrap();
-			}
-		});
-
-		let tx_cache_metadata = tx_metadata;
-		DISCOVERY_POOL.spawn(move || {
-			let cache = match cache_dir.read_dir() {
-				Ok(cache) => cache,
-				Err(_) => return,
-			};
-
-			for (path, file_name) in cache.filter_map(GameAddons::gma_check) {
-				let id = match str::parse::<u64>(&file_name) {
-					Ok(id) => Some(PublishedFileId(id)),
-					Err(_ok) => None,
-				};
-
-				tx_cache_metadata.send((path, id)).unwrap();
-			}
-		});
-
-		DISCOVERY_POOL.spawn(move || {
-			while let Ok((path, id)) = rx_metadata.recv() {
-				let mut gma = match GMAFile::open(&path) {
-					Ok(gma) => gma,
-					Err(_) => continue,
-				};
-
-				if let Some(id) = id {
-					gma.set_ws_id(id);
-				}
-
-				ignore! { gma.metadata() };
-
-				tx.send(gma).unwrap();
-			}
-		});
-
-		let ids = {
-			let mut ids = Vec::new();
-
-			let mut pages = self.pages.write();
-			*pages = Vec::new();
-
-			let mut paths = self.paths.write();
-			*paths = HashMap::new();
-
-			let mut pages_heap = BinaryHeap::new();
-
-			while let Ok(mut gma) = rx.recv() {
-				let modified = gma
-					.path
-					.metadata()
-					.and_then(|metadata| {
-						metadata
-							.modified()
-							.map(|x| Some(x.duration_since(SystemTime::UNIX_EPOCH).map(|dur| dur.as_secs()).unwrap_or(0)))
-					})
-					.unwrap_or(None);
-				gma.modified = modified;
-
-				if let Some(id) = gma.id {
-					ids.push(id);
-				}
-
-				let path = gma.path.to_owned();
-				let gma: Arc<Addon> = Arc::new(gma.into());
-
-				pages_heap.push(gma.clone());
-				paths.insert(path, gma);
-			}
-
-			*pages = pages_heap.into_sorted_vec();
-
-			search!().add_bulk(&pages);
-
-			println!("Discovered {} addons", paths.len());
-
-			ids
-		};
-
-		self.discovered.store(Discovered::Yes.into(), Ordering::Release);
+		let installed = installed_in(&steamapps.join("workshop/content").join(SBOX_APP_ID.0.to_string()));
+		println!("Discovered {} addons", installed.len());
+		let ids = installed.iter().filter_map(|addon| addon.id).collect();
+		let addons: Vec<_> = installed.into_iter().map(|addon| Arc::new(Addon::from(addon))).collect();
+		search!().add_bulk(&addons);
+		*self.addons.write() = addons;
+		self.discovered.store(DISCOVERED, Ordering::Release);
 
 		browse_installed_addons(1); // Download the first page first
 		steam!().fetch_workshop_items(ids); // Download the rest in the background too
@@ -279,30 +128,23 @@ impl GameAddons {
 	pub fn discover_addons(&self) {
 		main_thread_forbidden!();
 
-		match self.discovered.load(Ordering::Acquire).into() {
-			Discovered::Yes => {}
-			Discovered::No => self.refresh(),
-			Discovered::Discovering => loop {
-				sleep_ms!(25);
-				game_addons!().discover_addons();
-			},
+		while self.discovered.load(Ordering::Acquire) == DISCOVERING {
+			sleep_ms!(25);
 		}
-	}
-
-	pub fn from_path<P: AsRef<Path>>(&self, path: P) -> Option<Arc<Addon>> {
-		self.discover_addons();
-		self.paths.read().get(path.as_ref()).cloned()
+		if self.discovered.load(Ordering::Acquire) == NOT_DISCOVERED {
+			self.refresh();
+		}
 	}
 
 	pub fn get_addons(&self) -> RwLockReadGuard<Vec<Arc<Addon>>> {
 		self.discover_addons();
-		self.pages.read()
+		self.addons.read()
 	}
 }
 
 #[derive(Debug)]
 pub struct InstalledAddonsPage(usize, MappedRwLockReadGuard<'static, [Arc<Addon>]>);
-impl serde::Serialize for InstalledAddonsPage {
+impl Serialize for InstalledAddonsPage {
 	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
 	where
 		S: serde::Serializer,
@@ -316,86 +158,51 @@ impl serde::Serialize for InstalledAddonsPage {
 
 #[tauri::command]
 pub fn browse_installed_addons(page: u32) -> InstalledAddonsPage {
-	game_addons!().discover_addons();
-
-	let start = ((page.max(1) - 1) as usize) * crate::steam::RESULTS_PER_PAGE;
-	InstalledAddonsPage(
-		game_addons!().paths.read().len(),
-		RwLockReadGuard::map(game_addons!().pages.read(), |read| {
-			steam!().fetch_workshop_items(
-				read.iter()
-					.skip(start)
-					.take(crate::steam::RESULTS_PER_PAGE)
-					.filter_map(|x| x.installed().id)
-					.collect(),
-			);
-			&read[start..(start + crate::steam::RESULTS_PER_PAGE).min(read.len())]
-		}),
-	)
+	let addons = game_addons!().get_addons();
+	let total = addons.len();
+	let start = ((page.max(1) - 1) as usize * crate::steam::RESULTS_PER_PAGE).min(total);
+	let end = (start + crate::steam::RESULTS_PER_PAGE).min(total);
+	steam!().fetch_workshop_items(addons[start..end].iter().filter_map(|addon| addon.installed().id).collect());
+	InstalledAddonsPage(total, RwLockReadGuard::map(addons, |addons| &addons[start..end]))
 }
 
-#[tauri::command]
-pub fn get_installed_addon(path: PathBuf) -> Option<Arc<Addon>> {
-	game_addons!().discover_addons();
-
-	if let Some(cached) = game_addons!().external.read().get(&path) {
-		return cached.clone();
-	}
-
-	if path.is_absolute() && path.is_file() && crate::path::has_extension(&path, "gma") {
-		match GMAFile::open(&path) {
-			Ok(mut gma) => {
-				if let Some(id) = GameAddons::get_ws_id(path.file_name().unwrap().to_string_lossy()) {
-					gma.set_ws_id(id);
-				}
-
-				ignore! { gma.metadata() };
-
-				let gma = Arc::new(Addon::Installed(gma));
-				game_addons!().external.write().insert(path, Some(gma.clone()));
-				Some(gma)
-			}
-			Err(_) => {
-				game_addons!().external.write().insert(path, None);
-				None
-			}
-		}
-	} else {
-		None
-	}
-}
-
-#[tauri::command]
-pub fn downloader_extract_gmas(paths: Vec<PathBuf>) {
-	let destination = &app_data!().settings.read().extract_destination;
-	for path in paths.into_iter() {
-		if path.is_file()
-			&& match path.extension() {
-				Some(extension) => extension.to_string_lossy().eq_ignore_ascii_case("gma"),
-				None => false,
-			} {
-			if let Ok(mut gma) = GMAFile::open(&path) {
-				let transaction = transaction!();
-				webview_emit!(
-					"ExtractionStarted",
-					(
-						transaction.id,
-						Some(path.clone()),
-						path.file_name().map(|x| x.to_string_lossy().to_string()).unwrap(),
-						gma.id
-					)
-				);
-				transaction.data((turbonone!(), path.metadata().map(|metadata| metadata.len()).unwrap_or(0)));
-				ignore! { gma.extract(destination.clone(), &transaction, false, true) };
-			}
-		}
-	}
+#[tauri::command(async)]
+pub fn get_installed_addon(path: PathBuf) -> Option<Addon> {
+	InstalledAddon::open(&path).ok().map(Addon::from)
 }
 
 pub fn free_caches() {
-	let mut paths = crate::game_addons!().paths.write();
-	let mut pages = crate::game_addons!().pages.write();
-	*paths = HashMap::new();
-	*pages = Vec::new();
-	crate::game_addons!().discovered.store(Discovered::No.into(), Ordering::Release);
+	game_addons!().addons.write().clear();
+	game_addons!().discovered.store(NOT_DISCOVERED, Ordering::Release);
+}
+
+#[cfg(test)]
+mod tests {
+	use std::fs;
+
+	use super::*;
+
+	#[test]
+	fn lists_workshop_items() {
+		let content = tempfile::tempdir().unwrap();
+		let write = |path: &str, contents: &str| {
+			let path = content.path().join(path);
+			fs::create_dir_all(path.parent().unwrap()).unwrap();
+			fs::write(path, contents).unwrap();
+		};
+		write("42/metadata.json", r#"{ "Title": "My HUD", "TypeName": "addon" }"#);
+		write("43/something.bin", "?");
+		write("temp/metadata.json", "{}");
+		write("44", "a file");
+		fs::create_dir(content.path().join("45")).unwrap();
+
+		let mut addons = installed_in(content.path());
+		addons.sort_by_key(|addon| addon.id.map(|id| id.0));
+		let found: Vec<_> = addons.iter().map(|addon| (addon.id.unwrap().0, addon.extracted_name.as_str())).collect();
+		assert_eq!(found, [(42, "my_hud_42"), (43, "item_43")]);
+
+		let json = serde_json::to_value(&addons[0]).unwrap();
+		assert_eq!((&json["title"], &json["type"], &json["extractedName"]), (&"My HUD".into(), &"addon".into(), &"my_hud_42".into()));
+		assert!(installed_in(&content.path().join("missing")).is_empty());
+	}
 }
