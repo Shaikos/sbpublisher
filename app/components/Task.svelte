@@ -20,6 +20,8 @@
 	let error = null;
 	let finished = false;
 	let cancelled = false;
+	// Steam has no way to stop an upload
+	let uploading = false;
 
 	let taskElem;
 
@@ -74,7 +76,9 @@
 			finish();
 		} else {
 			transaction?.listen(event => {
-				if ('progress' in event) {
+				if (event.msg === 'PUBLISH_STARTING') {
+					uploading = true;
+				} else if ('progress' in event) {
 					progress = event.progress;
 				} else if (event.finished) {
 					finish();
@@ -122,7 +126,7 @@
 				<span bind:this={statusText}>{statusTextFn({ progress: 0 })}</span>
 			{/if}
 		</div>
-		{#if transaction && !finished && !cancelled && !expired}
+		{#if transaction && !uploading && !finished && !cancelled && !expired}
 			<div id="cancel" use:tippyFollow={$_('cancel')} on:click={cancel}><Cross id="cancel" stroke-width="3"/></div>
 		{/if}
 	</div>

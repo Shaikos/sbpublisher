@@ -1,58 +1,67 @@
-use crate::{
-	gma::{GMAEntry, GMAFile, GMAFilePointers, GMAMetadata},
-	Transaction, GMOD_APP_ID,
-};
-use image::{DynamicImage, GenericImageView, ImageError, ImageFormat};
-use parking_lot::Mutex;
-use path_slash::{PathBufExt, PathExt};
 use std::{
 	fs::File,
 	io::BufReader,
 	path::{Path, PathBuf},
-	sync::Arc,
 };
-use steamworks::{PublishedFileId, SteamError};
-use walkdir::WalkDir;
 
-#[cfg(not(target_os = "windows"))]
-use std::collections::HashSet;
+use image::{DynamicImage, GenericImageView, ImageError, ImageFormat};
+use sbox_addon::{FileEntry, Manifest, Project, SboxError, Staged, Warning};
+use serde::Serialize;
+use steamworks::{PublishedFileId, SteamError, UpdateStatus};
 
+use super::{
+	item::{self, ItemUpdate, PublishRequest, PublishedAddon},
+	Steam,
+};
+use crate::Transaction;
+
+#[derive(Debug)]
 pub enum PublishError {
-	NotWhitelisted(Vec<String>),
-	NoEntries,
-	DuplicateEntry(String),
-	InvalidContentPath,
-	MultipleGMAs,
+	Sbox(SboxError),
+	NotConnected,
+	ItemNotFound,
+	ItemNotYours,
+	/// The project was already published to this item.
+	OtherItem(PublishedFileId),
+	TitleTooLong,
+	DescriptionTooLong,
 	IconTooLarge,
 	IconTooSmall,
 	IconInvalidFormat,
-	IOError,
+	IOError(std::io::Error),
 	SteamError(SteamError),
 	ImageError(ImageError),
 }
 impl std::fmt::Display for PublishError {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		match self {
-			PublishError::NotWhitelisted(whitelisted) => write!(f, "ERR_WHITELIST:{}", whitelisted.join("\n")),
-			PublishError::NoEntries => write!(f, "ERR_NO_ENTRIES"),
-			PublishError::DuplicateEntry(path) => write!(f, "ERR_DUPLICATE_ENTRIES:{}", path),
-			PublishError::InvalidContentPath => write!(f, "ERR_INVALID_CONTENT_PATH"),
-			PublishError::MultipleGMAs => write!(f, "ERR_MULTIPLE_GMAS"),
+			PublishError::Sbox(error) => write!(f, "{}", error),
+			PublishError::NotConnected => write!(f, "ERR_STEAM_NOT_CONNECTED"),
+			PublishError::ItemNotFound => write!(f, "ERR_ITEM_NOT_FOUND"),
+			PublishError::ItemNotYours => write!(f, "ERR_ITEM_NOT_YOURS"),
+			PublishError::OtherItem(id) => write!(f, "ERR_SBOX_OTHER_ITEM:{}", id.0),
+			PublishError::TitleTooLong => write!(f, "ERR_TITLE_TOO_LONG"),
+			PublishError::DescriptionTooLong => write!(f, "ERR_DESCRIPTION_TOO_LONG"),
 			PublishError::IconTooLarge => write!(f, "ERR_ICON_TOO_LARGE"),
 			PublishError::IconTooSmall => write!(f, "ERR_ICON_TOO_SMALL"),
 			PublishError::IconInvalidFormat => write!(f, "ERR_ICON_INVALID_FORMAT"),
-			PublishError::IOError => write!(f, "ERR_IO_ERROR"),
+			PublishError::IOError(error) => write!(f, "ERR_PATH_IO_ERROR:{}", error),
 			PublishError::SteamError(error) => write!(f, "ERR_STEAM_ERROR:{}", error),
 			PublishError::ImageError(error) => write!(f, "ERR_IMAGE_ERROR:{}", error),
 		}
 	}
 }
-impl serde::Serialize for PublishError {
+impl Serialize for PublishError {
 	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
 	where
 		S: serde::Serializer,
 	{
 		serializer.serialize_str(&self.to_string())
+	}
+}
+impl From<SboxError> for PublishError {
+	fn from(error: SboxError) -> PublishError {
+		PublishError::Sbox(error)
 	}
 }
 impl From<SteamError> for PublishError {
@@ -66,55 +75,14 @@ impl From<ImageError> for PublishError {
 	}
 }
 impl From<std::io::Error> for PublishError {
-	fn from(_: std::io::Error) -> PublishError {
-		PublishError::IOError
-	}
-}
-
-use super::Steam;
-pub struct ContentPath(PathBuf);
-impl std::ops::Deref for ContentPath {
-	type Target = PathBuf;
-	fn deref(&self) -> &Self::Target {
-		&self.0
-	}
-}
-impl From<ContentPath> for PathBuf {
-	fn from(val: ContentPath) -> Self {
-		val.0
-	}
-}
-impl ContentPath {
-	pub fn new(path: PathBuf) -> Result<ContentPath, PublishError> {
-		if !path.is_dir() {
-			return Err(PublishError::InvalidContentPath);
-		}
-
-		let mut gma_path: Option<PathBuf> = None;
-		for path in path.read_dir()?.filter_map(|entry| {
-			entry.ok().and_then(|entry| {
-				let path = entry.path();
-				let extension = path.extension()?;
-				if extension == "gma" {
-					Some(path)
-				} else {
-					None
-				}
-			})
-		}) {
-			if gma_path.is_some() {
-				return Err(PublishError::MultipleGMAs);
-			}
-			gma_path = Some(path);
-		}
-
-		gma_path.map(ContentPath).ok_or(PublishError::NoEntries)
+	fn from(error: std::io::Error) -> PublishError {
+		PublishError::IOError(error)
 	}
 }
 
 const WORKSHOP_ICON_MAX_SIZE: u64 = 1048576;
 const WORKSHOP_ICON_MIN_SIZE: u64 = 16;
-const WORKSHOP_DEFAULT_ICON: &[u8] = include_bytes!("../../../public/img/gmpublisher_default_icon.png");
+const WORKSHOP_DEFAULT_ICON: &[u8] = include_bytes!("../../../public/img/sbpublisher_default_icon.png");
 
 pub enum WorkshopIcon {
 	Custom {
@@ -132,9 +100,10 @@ impl WorkshopIcon {
 		!matches!(format, ImageFormat::Gif) && ((width < 512 || height < 512) || (width != height))
 	}
 }
-impl From<WorkshopIcon> for PathBuf {
-	fn from(val: WorkshopIcon) -> Self {
-		match val {
+impl WorkshopIcon {
+	/// Writes the picture to upload in `dir`, unless the user's own file will do.
+	fn prepare(self, dir: &Path) -> Result<PathBuf, PublishError> {
+		match self {
 			WorkshopIcon::Custom {
 				path,
 				image,
@@ -143,32 +112,21 @@ impl From<WorkshopIcon> for PathBuf {
 				upscale,
 				format,
 			} => {
-				if upscale && WorkshopIcon::can_upscale(width, height, format) {
-					let format_extension = match format {
-						ImageFormat::Png => "png",
-						ImageFormat::Jpeg => "jpg",
-						_ => unreachable!(),
-					};
-
-					let mut temp_img = app_data!().temp_dir().to_owned();
-					temp_img.push(format!("gmpublisher_upscaled_icon.{}", format_extension));
-
-					let image = image.resize_exact(512, 512, image::imageops::FilterType::CatmullRom);
-					match image.save_with_format(&temp_img, format) {
-						Ok(_) => temp_img,
-						Err(_) => path,
-					}
-				} else {
-					path
+				if !upscale || !WorkshopIcon::can_upscale(width, height, format) {
+					return Ok(path);
 				}
+				let upscaled = dir.join(if matches!(format, ImageFormat::Png) { "icon.png" } else { "icon.jpg" });
+				image
+					.resize_exact(512, 512, image::imageops::FilterType::CatmullRom)
+					.save_with_format(&upscaled, format)?;
+				// Steam would refuse it
+				let too_large = upscaled.metadata()?.len() > WORKSHOP_ICON_MAX_SIZE;
+				Ok(if too_large { path } else { upscaled })
 			}
 			WorkshopIcon::Default => {
-				let mut path = app_data!().temp_dir().to_owned();
-				path.push("gmpublisher_default_icon.png");
-				if !path.is_file() && path.metadata().map(|metadata| metadata.len()).unwrap_or(0) != WORKSHOP_DEFAULT_ICON.len() as u64 {
-					std::fs::write(&path, WORKSHOP_DEFAULT_ICON).expect("Failed to write default icon to temp directory!");
-				}
-				path
+				let path = dir.join("icon.png");
+				std::fs::write(&path, WORKSHOP_DEFAULT_ICON)?;
+				Ok(path)
 			}
 		}
 	}
@@ -204,465 +162,217 @@ impl WorkshopIcon {
 	}
 }
 
-pub enum WorkshopUpdateType {
-	Creation {
-		title: String,
-		path: ContentPath,
-		tags: Vec<String>,
-		addon_type: String,
-		preview: WorkshopIcon,
-	},
-	Update {
-		path: ContentPath,
-		tags: Vec<String>,
-		addon_type: String,
-		preview: Option<WorkshopIcon>,
-		changes: Option<String>,
-	},
-}
-
 impl Steam {
-	pub fn update(&self, id: PublishedFileId, details: WorkshopUpdateType, transaction: &Transaction) -> Result<bool, PublishError> {
-		use WorkshopUpdateType::*;
-
-		let result = Arc::new(Mutex::new(None));
-		let result_ref = result.clone();
-		let update_handle = match details {
-			Creation {
-				title,
-				path,
-				mut tags,
-				addon_type,
-				preview,
-			} => {
-				tags.reserve(tags.len() + 2);
-				tags.push("Addon".to_string());
-				tags.push(addon_type);
-
-				self.client()
-					.ugc()
-					.start_item_update(GMOD_APP_ID, id)
-					.content_path(&path)
-					.title(&title)
-					.preview_path(&Into::<PathBuf>::into(preview))
-					.tags(tags, false)
-					.description("Uploaded with [url=https://github.com/WilliamVenner/gmpublisher]gmpublisher[/url]")
-					.submit(None, move |result| {
-						*result_ref.lock() = Some(result);
-					})
-			}
-
-			Update {
-				path,
-				tags,
-				addon_type,
-				preview,
-				changes,
-			} => {
-				let mut tags = tags;
-				tags.reserve(tags.len() + 2);
-				tags.push("Addon".to_string());
-				tags.push(addon_type);
-
-				let preview_path: Option<PathBuf> = preview.map(|value| value.into());
-
-				let update = self.client().ugc().start_item_update(GMOD_APP_ID, id);
-				match preview_path {
-					Some(preview_path) => update.preview_path(&preview_path),
-					None => update,
-				}
-				.content_path(&path)
-				.tags(tags, false)
-				.submit(changes.as_deref(), move |result| {
-					*result_ref.lock() = Some(result);
-				})
-			}
-		};
-
-		let mut last_processed;
-		let result = loop {
-			let (processed, progress, total) = update_handle.progress();
-			last_processed = processed;
-			if !matches!(processed, steamworks::UpdateStatus::Invalid) {
-				transaction.status(match processed {
-					steamworks::UpdateStatus::Invalid => unreachable!(),
-					steamworks::UpdateStatus::PreparingConfig => "PUBLISH_PREPARING_CONFIG",
-					steamworks::UpdateStatus::PreparingContent => "PUBLISH_PREPARING_CONTENT",
-					steamworks::UpdateStatus::UploadingContent => "PUBLISH_UPLOADING_CONTENT",
-					steamworks::UpdateStatus::UploadingPreviewFile => "PUBLISH_UPLOADING_PREVIEW_FILE",
-					steamworks::UpdateStatus::CommittingChanges => "PUBLISH_COMMITTING_CHANGES",
-				});
-			}
-			if total == 0 || last_processed != processed {
-				transaction.progress_reset();
-			} else {
-				transaction.data(total);
-				transaction.progress(progress as f64 / total as f64);
-			}
-
-			if !result.is_locked() && result.lock().is_some() {
-				break Arc::try_unwrap(result).unwrap().into_inner().unwrap();
-			} else {
-				self.run_callbacks();
-			}
-		};
-
-		match result {
-			Ok((_, legal_agreement)) => {
-				transaction.progress(1.);
-				Ok(legal_agreement)
-			}
-			Err(error) => Err(PublishError::SteamError(error)),
-		}
+	fn require_connection(&self) -> Result<(), PublishError> {
+		self.connected().then_some(()).ok_or(PublishError::NotConnected)
 	}
 
-	pub fn publish(&self, details: WorkshopUpdateType, transaction: &Transaction) -> (Option<PublishedFileId>, Result<bool, PublishError>) {
-		debug_assert!(matches!(details, WorkshopUpdateType::Creation { .. }));
-
-		let published = Arc::new(Mutex::new(None));
-		let published_ref = published.clone();
-		self.client()
-			.ugc()
-			.create_item(GMOD_APP_ID, steamworks::FileType::Community, move |result| {
-				*published_ref.lock() = Some(result);
-			});
-
-		loop {
-			if let Some(published_ref) = published.try_lock() {
-				if published_ref.is_some() {
-					break;
-				}
-			}
-			self.run_callbacks();
-		}
-
-		let id = match Arc::try_unwrap(published).unwrap().into_inner().unwrap() {
-			Ok((id, _)) => id,
-			Err(error) => return (None, Err(PublishError::SteamError(error))),
-		};
-
-		(Some(id), self.update(id, details, transaction))
+	fn fetch_published(&self, id: PublishedFileId) -> Result<PublishedAddon, PublishError> {
+		self.require_connection()?;
+		item::fetch(&self.client(), id, &|| self.run_callbacks())?.ok_or(PublishError::ItemNotFound)
 	}
 
-	pub fn update_icon(&self, addon_id: PublishedFileId, icon: WorkshopIcon, transaction: &Transaction) -> Result<bool, PublishError> {
-		let result = Arc::new(Mutex::new(None));
-		let result_ref = result.clone();
-		let update_handle = self
-			.client()
-			.ugc()
-			.start_item_update(GMOD_APP_ID, addon_id)
-			.preview_path(&Into::<PathBuf>::into(icon))
-			.submit(None, move |result| {
-				*result_ref.lock() = Some(result);
-			});
-
-		let mut last_processed;
-		let result = loop {
-			let (processed, progress, total) = update_handle.progress();
-			last_processed = processed;
-			if !matches!(processed, steamworks::UpdateStatus::Invalid) {
-				transaction.status(match processed {
-					steamworks::UpdateStatus::Invalid => unreachable!(),
-					steamworks::UpdateStatus::PreparingConfig => "PUBLISH_PREPARING_CONFIG",
-					steamworks::UpdateStatus::PreparingContent => "PUBLISH_PREPARING_CONTENT",
-					steamworks::UpdateStatus::UploadingContent => "PUBLISH_UPLOADING_CONTENT",
-					steamworks::UpdateStatus::UploadingPreviewFile => "PUBLISH_UPLOADING_PREVIEW_FILE",
-					steamworks::UpdateStatus::CommittingChanges => "PUBLISH_COMMITTING_CHANGES",
-				});
-			}
-			if total == 0 || last_processed != processed {
-				transaction.progress_reset();
-			} else {
-				transaction.data(total);
-				transaction.progress(progress as f64 / total as f64);
-			}
-
-			if !result.is_locked() && result.lock().is_some() {
-				break Arc::try_unwrap(result).unwrap().into_inner().unwrap();
-			} else {
-				self.run_callbacks();
-			}
-		};
-
-		match result {
-			Ok((_, legal_agreement)) => {
-				transaction.progress(1.);
-				Ok(legal_agreement)
-			}
-			Err(error) => Err(PublishError::SteamError(error)),
-		}
-	}
-}
-
-#[tauri::command]
-pub fn verify_whitelist(path: PathBuf) -> Result<(Vec<GMAEntry>, u64), PublishError> {
-	if !path.is_dir() || !path.is_absolute() {
-		return Err(PublishError::InvalidContentPath);
-	}
-
-	let content_root = path.clone();
-
-	let ignore = app_data!().settings.read().ignore_globs.clone();
-
-	let mut size = 0;
-	let mut failed_extra = false;
-	let mut failed = Vec::with_capacity(10);
-	let mut files = Vec::new();
-
-	#[cfg(not(target_os = "windows"))]
-	let mut dedup: HashSet<String> = HashSet::new();
-
-	for (path, relative_path) in WalkDir::new(&path)
-		.follow_links(false)
-		.contents_first(true)
-		.into_iter()
-		.filter_map(|entry| {
-			let entry = entry.ok()?;
-
-			if entry.path_is_symlink() {
-				return None;
-			}
-
-			let path = entry.into_path();
-
-			if path.is_dir() {
-				return None;
-			}
-
-			let relative_path = match path.strip_prefix(&content_root) {
-				Ok(rel_path) => rel_path.to_slash_lossy().to_string(),
-				Err(_) => return None,
+	/// Returns whether the user has to accept the Workshop's legal agreement.
+	fn submit(&self, id: PublishedFileId, update: ItemUpdate, transaction: &Transaction) -> Result<bool, PublishError> {
+		let mut shown = None;
+		let legal_agreement = item::submit(&self.client(), id, update, &|| self.run_callbacks(), &mut |status, done, total| {
+			let status = match status {
+				UpdateStatus::Invalid => return,
+				UpdateStatus::PreparingConfig => "PUBLISH_PREPARING_CONFIG",
+				UpdateStatus::PreparingContent => "PUBLISH_PREPARING_CONTENT",
+				UpdateStatus::UploadingContent => "PUBLISH_UPLOADING_CONTENT",
+				UpdateStatus::UploadingPreviewFile => "PUBLISH_UPLOADING_PREVIEW_FILE",
+				UpdateStatus::CommittingChanges => "PUBLISH_COMMITTING_CHANGES",
 			};
-
-			Some((path, relative_path))
-		})
-		.filter(|(_, relative_path)| crate::gma::whitelist::filter_default_ignored(relative_path))
-		.filter(|(_, relative_path)| !crate::gma::whitelist::is_ignored(relative_path, &ignore))
-	{
-		#[cfg(not(target_os = "windows"))]
-		{
-			if !dedup.insert(relative_path.to_owned()) {
-				return Err(PublishError::DuplicateEntry(relative_path));
+			if shown.replace(status) != Some(status) {
+				transaction.status(status);
+				transaction.progress_reset();
 			}
-		}
-
-		if !crate::gma::whitelist::check(&relative_path) {
-			if failed.len() == 9 {
-				failed_extra = true;
-				break;
-			} else {
-				failed.push(relative_path);
+			if total > 0 {
+				transaction.progress(done as f64 / total as f64);
 			}
-		} else if failed.is_empty() {
-			let entry_size = path.metadata().map(|metadata| metadata.len()).unwrap_or(0);
-			size += entry_size;
-			files.push(GMAEntry {
-				path: relative_path,
-				size: entry_size,
-				crc: 0,
-				index: 0,
-			});
-		}
-	}
-
-	// TODO some tasks shouldnt be cancelable (i.e. showing the cross button)
-
-	if failed.is_empty() {
-		if files.is_empty() {
-			Err(PublishError::NoEntries)
-		} else {
-			Ok((files, size))
-		}
-	} else {
-		failed.sort_unstable();
-
-		if failed_extra {
-			failed.push("...".to_string());
-		}
-
-		Err(PublishError::NotWhitelisted(failed))
+		})?;
+		Ok(legal_agreement)
 	}
 }
 
+struct Published {
+	id: PublishedFileId,
+	legal_agreement: bool,
+	/// Whether the project now knows its item.
+	link: Result<(), SboxError>,
+}
+
+/// Returns `None` when the user cancelled, which they can until the upload starts.
+fn publish(request: &PublishRequest, transaction: &Transaction) -> Result<Option<Published>, PublishError> {
+	let steam = steam!();
+	steam.require_connection()?;
+	if request.title.as_ref().is_some_and(|title| title.len() > item::MAX_TITLE) {
+		return Err(PublishError::TitleTooLong);
+	}
+	if request.description.as_ref().is_some_and(|description| description.len() > item::MAX_DESCRIPTION) {
+		return Err(PublishError::DescriptionTooLong);
+	}
+
+	let mut project = Project::open(&request.path)?;
+	let live = request.update_id.map(|id| steam.fetch_published(id)).transpose()?;
+	if let Some(live) = &live {
+		if !live.mine {
+			return Err(PublishError::ItemNotYours);
+		}
+		if let Some(other) = project.workshop_id().filter(|id| *id != live.id.0) {
+			return Err(PublishError::OtherItem(PublishedFileId(other)));
+		}
+	}
+
+	let mut update = item::plan_update(request, &project, live.as_ref());
+	if update.title.as_ref().is_some_and(|title| title.len() > item::MAX_TITLE) {
+		return Err(PublishError::TitleTooLong);
+	}
+
+	let temp = app_data!().temp_dir().to_owned();
+	std::fs::create_dir_all(&temp)?;
+	let icon_dir = tempfile::tempdir_in(&temp)?;
+	transaction.status("PUBLISH_PROCESSING_ICON");
+	let icon = match &request.icon_path {
+		Some(path) => Some(WorkshopIcon::new(path, request.upscale)?),
+		None => live.is_none().then_some(WorkshopIcon::Default),
+	};
+	update.preview = icon.map(|icon| icon.prepare(icon_dir.path())).transpose()?;
+
+	transaction.status("PUBLISH_PACKING");
+	let manifest = Manifest::build(&project, app_data!().sbox_dir().as_deref())?;
+	let metadata = sbox_addon::item_metadata(&project, item::title(request, &project, live.as_ref()));
+	let staged = Staged::create(&temp, &manifest, &metadata, |copied| {
+		transaction.progress(copied as f64 / manifest.size.max(1) as f64);
+		!transaction.aborted()
+	})?;
+	let Some(staged) = staged.filter(|_| !transaction.aborted()) else { return Ok(None) };
+	update.content = Some(staged.path().to_owned());
+
+	// From here on it can't be cancelled, the interface goes by this status
+	transaction.status("PUBLISH_STARTING");
+	transaction.progress_reset();
+	let (id, legal_agreement) = match request.update_id {
+		Some(id) => (id, steam.submit(id, update, transaction)?),
+		None => {
+			let id = item::create(&steam.client(), &|| steam.run_callbacks())?;
+			let result = steam.submit(id, update, transaction);
+			if result.is_err() {
+				// Never leave an empty item behind
+				if let Err(error) = item::delete(&steam.client(), id, &|| steam.run_callbacks()) {
+					println!("[Steam] Failed to delete the empty item {}: {}", id.0, error);
+				}
+			}
+			(id, result?)
+		}
+	};
+	Ok(Some(Published {
+		id,
+		legal_agreement,
+		link: project.save_workshop_id(id.0),
+	}))
+}
+
+fn open_legal_agreement() {
+	crate::path::open("https://steamcommunity.com/workshop/workshoplegalagreement");
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectInfo {
+	title: String,
+	target: String,
+	workshop_id: Option<u64>,
+	files: Vec<FileEntry>,
+	size: u64,
+	warnings: Vec<Warning>,
+}
+
+/// What would be published from this folder.
+#[tauri::command(async)]
+pub fn inspect_project(path: PathBuf) -> Result<ProjectInfo, PublishError> {
+	let project = Project::open(&path)?;
+	let manifest = Manifest::build(&project, app_data!().sbox_dir().as_deref())?;
+	Ok(ProjectInfo {
+		workshop_id: project.workshop_id(),
+		title: project.title,
+		target: project.target,
+		files: manifest.files,
+		size: manifest.size,
+		warnings: manifest.warnings,
+	})
+}
+
+#[tauri::command(async)]
+pub fn get_published_addon(id: PublishedFileId) -> Result<PublishedAddon, PublishError> {
+	steam!().fetch_published(id)
+}
+
 #[tauri::command]
-pub fn publish_icon(icon_path: PathBuf, upscale: bool, addon_id: PublishedFileId) -> u32 {
+pub fn publish_addon(request: PublishRequest) -> u32 {
 	let transaction = transaction!();
 	let id = transaction.id;
 
-	rayon::spawn(move || {
-		let preview = match WorkshopIcon::new(icon_path, upscale) {
-			Ok(icon) => icon,
-			Err(error) => {
-				transaction.error(error.to_string(), turbonone!());
-				return;
+	rayon::spawn(move || match publish(&request, &transaction) {
+		Ok(Some(published)) => {
+			app_data!().settings.write().my_workshop_local_paths.insert(published.id, request.path);
+			ignore! { app_data!().settings.read().save() };
+			app_data!().send();
+
+			if published.legal_agreement {
+				open_legal_agreement();
 			}
-		};
+			crate::path::open(format!("https://steamcommunity.com/sharedfiles/filedetails/?id={}", published.id.0));
 
-		let result = steam!().update_icon(addon_id, preview, &transaction);
-
-		match result {
-			Ok(legal_agreement) => {
-				if legal_agreement {
-					crate::path::open("https://steamcommunity.com/workshop/workshoplegalagreement");
-				}
+			if let Err(error) = published.link {
+				println!("[Publish] {}", error);
+				transaction.error("ERR_SBOX_LINK_NOT_SAVED", published.id.0);
+			} else if !transaction.aborted() {
 				transaction.finished(turbonone!());
 			}
-			Err(error) => {
-				transaction.error(error.to_string(), turbonone!());
-			}
-		};
+		}
+		Ok(None) => {}
+		Err(error) => transaction.error(error.to_string(), turbonone!()),
 	});
 
 	id
 }
 
+/// Replaces an item's icon and nothing else.
 #[tauri::command]
-pub fn publish(
-	content_path_src: PathBuf,
-	icon_path: Option<PathBuf>,
-	title: String,
-	tags: Vec<String>,
-	addon_type: String,
-	upscale: bool,
-	update_id: Option<PublishedFileId>,
-	changes: Option<String>,
-) -> u32 {
+pub fn publish_icon(icon_path: PathBuf, upscale: bool, addon_id: PublishedFileId) -> u32 {
 	let transaction = transaction!();
 	let id = transaction.id;
 
-	let is_updating = update_id.is_some();
-
-	rayon::spawn(move || {
-		let preview = match icon_path {
-			Some(icon_path) => {
-				transaction.status("PUBLISH_PROCESSING_ICON");
-
-				match WorkshopIcon::new(icon_path, upscale) {
-					Ok(icon) => Some(icon),
-					Err(error) => {
-						transaction.error(error.to_string(), turbonone!());
-						return;
-					}
-				}
-			}
-			None => {
-				if !is_updating {
-					Some(WorkshopIcon::Default)
-				} else {
-					None
-				}
-			}
-		};
-
-		transaction.status("PUBLISH_PACKING");
-
-		let mut path = app_data!().temp_dir().to_owned();
-		path.pop();
-		path.push("gmpublisher_publishing");
-
-		if std::fs::create_dir_all(&path).is_err() {
-			transaction.error("ERR_IO_ERROR", turbonone!());
-			return;
-		}
-
-		path.push("gmpublisher.gma");
-
-		{
-			let gma = GMAFile {
-				// TODO convert to GMAFile::new()
-				path: path.clone(),
-				size: 0,
-				id: None,
-				metadata: Some(GMAMetadata::Standard {
-					title: title.clone(),
-					addon_type: addon_type.clone(),
-					tags: tags.clone(),
-					ignore: app_data!().settings.read().ignore_globs.clone(),
-				}),
-				entries: None,
-				pointers: GMAFilePointers::default(),
-				version: 3,
-				extracted_name: String::new(),
-				modified: None,
-				membuffer: None,
-			};
-
-			if let Err(error) = gma.create(&content_path_src, transaction.clone()) {
-				if !transaction.aborted() {
-					transaction.error(error.to_string(), turbonone!());
-				}
-				return;
-			}
-		}
-
-		let mut content_path = path.clone();
-		content_path.pop();
-
-		let content_path = match ContentPath::new(content_path) {
-			Ok(content_path) => content_path,
-			Err(error) => {
-				transaction.error(error.to_string(), turbonone!());
-				return;
-			}
-		};
-
+	let publish = move |transaction: &Transaction| -> Result<bool, PublishError> {
+		steam!().require_connection()?;
+		transaction.status("PUBLISH_PROCESSING_ICON");
+		let temp = app_data!().temp_dir().to_owned();
+		std::fs::create_dir_all(&temp)?;
+		let dir = tempfile::tempdir_in(&temp)?;
+		let preview = WorkshopIcon::new(icon_path, upscale)?.prepare(dir.path())?;
 		transaction.status("PUBLISH_STARTING");
+		steam!().submit(
+			addon_id,
+			ItemUpdate {
+				preview: Some(preview),
+				..Default::default()
+			},
+			transaction,
+		)
+	};
 
-		let (id, result) = if let Some(id) = update_id {
-			(
-				update_id,
-				steam!().update(
-					id,
-					WorkshopUpdateType::Update {
-						path: content_path,
-						tags,
-						addon_type,
-						preview,
-						changes,
-					},
-					&transaction,
-				),
-			)
-		} else {
-			steam!().publish(
-				WorkshopUpdateType::Creation {
-					title,
-					path: content_path,
-					tags,
-					addon_type,
-					preview: preview.unwrap(),
-				},
-				&transaction,
-			)
-		};
-
-		ignore! { std::fs::remove_file(path) };
-
-		match result {
-			Ok(legal_agreement) => {
-				if legal_agreement {
-					crate::path::open("https://steamcommunity.com/workshop/workshoplegalagreement");
-				}
-
-				let id = id.unwrap();
-
-				crate::path::open(format!("https://steamcommunity.com/sharedfiles/filedetails/?id={}", id.0));
-
+	rayon::spawn(move || match publish(&transaction) {
+		Ok(legal_agreement) => {
+			if legal_agreement {
+				open_legal_agreement();
+			}
+			if !transaction.aborted() {
 				transaction.finished(turbonone!());
-
-				app_data!().settings.write().my_workshop_local_paths.insert(id, content_path_src);
-				ignore! { app_data!().settings.read().save() };
-				app_data!().send();
 			}
-			Err(error) => {
-				transaction.error(error.to_string(), turbonone!());
-				if !is_updating {
-					if let Some(id) = id {
-						steam!().client().ugc().delete_item(id, |_| {});
-					}
-				}
-			}
-		};
+		}
+		Err(error) => transaction.error(error.to_string(), turbonone!()),
 	});
 
 	id

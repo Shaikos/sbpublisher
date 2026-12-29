@@ -59,7 +59,7 @@ impl ExtractDestination {
 
 			Directory(path) => Some(path),
 
-			Addons => app_data!().gmod_dir().map(|mut path| {
+			Addons => app_data!().sbox_dir().map(|mut path| {
 				path.push("GarrysMod");
 				path.push("addons");
 				path.push(extracted_name.as_ref());
@@ -349,7 +349,7 @@ impl ExtractGMAImmut for GMAFile {
 		handle: Option<GMAReader>,
 	) -> Result<PathBuf, GMAError> {
 		let mut base = app_data!().temp_dir().to_owned();
-		base.push("gmpublisher");
+		base.push("sbpublisher");
 		base.push(&self.extracted_name);
 
 		let mut path = base.clone();

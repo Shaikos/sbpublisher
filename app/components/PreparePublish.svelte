@@ -1,4 +1,6 @@
 <script context="module">
+	import { writable } from 'svelte/store';
+
 	export const isPublishing = writable(false);
 	export const remountAddonScroller = writable(false);
 </script>
@@ -6,13 +8,12 @@
 <script>
 	import { _ } from 'svelte-i18n';
 	import Modal from '../components/Modal.svelte';
-	import { CloudUpload, Cross, Folder, LinkOut } from 'akar-icons-svelte';
+	import { CircleAlert, CloudUpload, Cross, Folder, LinkOut } from 'akar-icons-svelte';
 	import { tippyFollow, tippy } from '../tippy';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { invoke } from '@tauri-apps/api/core';
 	import { playSound } from '../sounds';
 	import FileBrowser from './FileBrowser.svelte';
-	import { writable } from 'svelte/store';
 	import { Transaction } from '../transactions';
 	import filesize from 'filesize';
 	import Loading from './Loading.svelte';
@@ -20,39 +21,154 @@
 	import { Steam } from '../steam';
 	import { onMount } from 'svelte';
 
-	export let updatingAddon = null;
+	// The item picked in the list, null for a new one
+	export let updatingAddon;
 	export let preparePublish;
+
+	const VISIBILITIES = ['public', 'friendsOnly', 'private', 'unlisted'];
+
+	let path = '';
+	let pathError = null;
+	// What the backend found in the folder
+	let project = null;
+	const files = writable([]);
+
+	// The item being updated as it is online, null when publishing a new one
+	let item = null;
+	let itemError = null;
+	let notice = null;
+
+	let title = '';
+	let description = '';
+	let visibility = 'unlisted';
+	let changes = '';
+
+	let iconPath = null;
+	let iconPreview = null;
+	let canUpscale = false;
+	let upscale = AppSettings.upscale_addon_icon;
+
+	let loading = false;
+	let confirming = false;
+
+	$: ready = !loading && !!project && !pathError && !itemError && title.trim().length > 0;
+	$: warnings = project?.warnings ?? [];
+	$: upscaling = canUpscale && upscale;
 
 	function togglePreparePublish() {
 		$preparePublish = !$preparePublish;
 	}
 
-	let gmaIcon;
-	let gmaIconPath = null;
-	let gmaIconBase64;
-	let gmaEntries = writable([]);
-	let gmaSize;
-	let readyForPublish = false;
-	let ignoreGlobs = AppSettings.ignore_globs;
+	function showItem(published) {
+		item = published;
+		itemError = null;
+		title = published?.title ?? project?.title ?? '';
+		// Text areas only have \n
+		description = (published?.description ?? '').replace(/\r\n?/g, '\n');
+		visibility = published?.visibility ?? 'unlisted';
+		changes = '';
+		iconPath = null;
+		iconPreview = published?.previewUrl ?? null;
+		canUpscale = false;
+	}
 
-	let titleInput;
-	let addonTypeInput;
-	let changeLog;
+	function showProject(found, error) {
+		project = found;
+		pathError = error;
+		$files = found?.files ?? [];
+		confirming = false;
+	}
 
-	let upscale;
-	let canUpscale = false;
+	// Picking something else while Steam answers makes the answer worthless
+	let request = 0;
 
-	let pathInput;
-	let pathInputContainer;
-	let pathValue = '';
-	let pathFailMessage = null;
+	async function load(newPath, picked, sound) {
+		const current = ++request;
+		loading = true;
+		path = newPath;
+		notice = null;
+
+		let found = null, error = null;
+		if (newPath.length > 0) {
+			try {
+				found = await invoke('inspect_project', { path: newPath });
+			} catch (err) {
+				error = translateError(err);
+			}
+			if (current !== request) return;
+		}
+
+		let id = picked;
+		if (found && picked == null) {
+			// The second one is for a project whose .sbproj could not be written
+			id = found.workshopId ?? idFromPath(newPath);
+		} else if (found?.workshopId && found.workshopId !== picked) {
+			error = translateError('ERR_SBOX_OTHER_ITEM', found.workshopId);
+			found = null;
+		}
+
+		// Keep a title the user typed, but not the one of the previous project
+		const typedTitle = item === null && title.trim().length > 0 && title !== project?.title;
+		showProject(found, error);
+		itemError = null;
+
+		if (id == null) {
+			if (item) showItem(null);
+			else if (found && !typedTitle) title = found.title;
+		} else if (item?.id !== id) {
+			try {
+				const published = await invoke('get_published_addon', { id });
+				if (current !== request) return;
+				if (published.mine) {
+					showItem(published);
+					if (picked == null) notice = $_('project_linked');
+				} else if (picked == null) {
+					showItem(null);
+					notice = $_('project_link_dead');
+				} else {
+					itemError = translateError('ERR_ITEM_NOT_YOURS');
+				}
+			} catch (err) {
+				if (current !== request) return;
+				if (picked == null && err === 'ERR_ITEM_NOT_FOUND') {
+					showItem(null);
+					notice = $_('project_link_dead');
+				} else {
+					itemError = translateError(err);
+				}
+			}
+		}
+
+		loading = false;
+		if (sound) playSound(pathError || itemError ? 'error' : 'success');
+	}
+
+	function idFromPath(path) {
+		const id = Object.keys(AppSettings.my_workshop_local_paths).find(id => AppSettings.my_workshop_local_paths[id] === path);
+		return id == null ? null : Number(id);
+	}
+
+	function changePath(newPath) {
+		return load(newPath.trim(), $updatingAddon?.id ?? null, true);
+	}
+
 	function browseAddon() {
 		dialog.open({ directory: true }).then(path => {
-			if (path && path.length > 0) {
-				checkPath(path);
-			}
+			if (path && path.length > 0) changePath(path);
 		});
 	}
+
+	onMount(() => updatingAddon.subscribe(picked => {
+		item = null;
+		project = null;
+		showItem(null);
+		if (picked) {
+			// Something to look at while Steam answers
+			title = picked.title;
+			iconPreview = picked.previewUrl;
+		}
+		load(picked ? AppSettings.my_workshop_local_paths[picked.id] ?? '' : '', picked?.id ?? null, false);
+	}));
 
 	function browseIcon() {
 		dialog.open({
@@ -66,410 +182,184 @@
 			if (path) {
 				invoke('verify_icon', { path }).then(([base64, can_upscale]) => {
 					canUpscale = can_upscale;
-					gmaIconPath = path;
-					gmaIconBase64 = base64;
+					iconPath = path;
+					iconPreview = base64;
 				}, transactionId => new Transaction(transactionId, () => ''));
 			}
 		});
 	}
+
 	function removeIcon() {
-		gmaIconPath = null;
-		gmaIconBase64 = null;
+		iconPath = null;
+		iconPreview = item?.previewUrl ?? null;
 		canUpscale = false;
 	}
 
-	function checkPath(path, successSound) {
-		return invoke('verify_whitelist', { path }).then(([entries, size]) => {
-
-			$gmaEntries = entries;
-			gmaSize = size;
-
-			pathFailMessage = null;
-			tippyFollow(pathInputContainer, pathFailMessage);
-
-			pathValue = path;
-
-			if (successSound) playSound('success');
-
-			checkForm();
-
-		}, (err) => {
-
-			$gmaEntries = [];
-			pathValue = pathInput.value;
-			pathFailMessage = translateError(err);
-
-			tippyFollow(pathInputContainer, pathFailMessage);
-			playSound('error');
-
-			pathValue = path;
-
-			checkForm();
-
-		});
-	}
-
-	async function onPathChanged(path, playSound) {
-		if (path.length > 0) {
-			await checkPath(path, playSound);
-		} else {
-			pathFailMessage = null;
-			tippyFollow(pathInputContainer, pathFailMessage);
-			pathValue = '';
-			checkForm(false);
-		}
-	}
-
-	let tagChoiceContainer;
-	let chosenAddonTags = [null, null, null];
-	const addonTags = ['fun', 'roleplay', 'scenic', 'movie', 'realism', 'cartoon', 'water', 'comic', 'build'];
-	const addonTypes = ['ServerContent', 'gamemode', 'map', 'weapon', 'vehicle', 'npc', 'tool', 'effects', 'model', 'entity'];
-	function tagChosen() {
-		const chosen = [];
-		tagChoiceContainer.querySelectorAll(':scope > .tag-choice').forEach((choice, i) => {
-			if (choice.value !== 'default') {
-				if (chosen.findIndex(choice => choice === choice.value) !== -1) {
-					choice.value = 'default';
-					chosen[i] = null;
-				} else {
-					chosen[i] = choice.value;
-				}
-			}
-		});
-		chosenAddonTags = chosen;
-	}
-
-	function openEntry(path) {
-		invoke('open', { path: pathValue + PATH_SEPARATOR + path });
+	function openEntry(entry) {
+		const file = $files.find(file => file.path === entry);
+		if (file) invoke('open', { path: file.source });
 	}
 
 	function openAddon() {
-		invoke('open', { path: pathValue });
+		invoke('open', { path });
 	}
 
-	async function ignoreKeyPress(e) {
-		if (e.which === 13 || e.keyCode === 13 || e.key === 'Enter') {
-			e.preventDefault();
-			const ignore = this.value.trim();
-			if (ignore.length > 0 && AppSettings.ignore_globs.findIndex(s => s === ignore) === -1) {
-				AppSettings.ignore_globs.push(ignore);
-				ignoreGlobs = AppSettings.ignore_globs;
-				await invoke('update_settings', { settings: AppSettings });
-				if (pathValue.length > 0) checkPath(pathValue);
+	function track(transactionId, onFinished) {
+		const size = project?.size ?? 0;
+		const transaction = new Transaction(transactionId, transaction => {
+			return $_(transaction.status ?? 'PUBLISH_PROCESSING_ICON', { values: {
+				pct: transaction.progress,
+				data: filesize((transaction.progress / 100) * size),
+				dataTotal: filesize(size)
+			}});
+		});
+
+		transaction.listen(event => {
+			const published = event.finished || event.error === 'ERR_SBOX_LINK_NOT_SAVED';
+			if (event.finished || event.error || event.cancelled) $isPublishing = false;
+			if (published) {
+				$remountAddonScroller = true;
+				Steam.MyWorkshop = [];
+				onFinished(event);
 			}
-			this.value = '';
-		}
-	}
-	async function removeIgnore() {
-		const ignore = this.innerText;
-		const index = AppSettings.ignore_globs.findIndex(s => s === ignore);
-		if (index !== -1) {
-			AppSettings.ignore_globs.splice(index, 1);
-			ignoreGlobs = AppSettings.ignore_globs;
-			await invoke('update_settings', { settings: AppSettings });
-			if (pathValue.length > 0) checkPath(pathValue);
-		}
-	}
-
-	async function publish() {
-		if (!readyForPublish || $isPublishing) return;
-		$isPublishing = true;
-		playSound('success');
-
-		invoke('publish', {
-
-			contentPathSrc: pathValue,
-
-			title: titleInput.value.trim(),
-			tags: chosenAddonTags.filter(tag => !!tag),
-			addonType: addonTypeInput.value,
-
-			iconPath: gmaIconPath,
-			upscale: canUpscale && upscale.checked,
-
-			updateId: $updatingAddon ? ((await $updatingAddon).id) : undefined,
-			changes: changeLog ? changeLog.value : null,
-
-		}).then(transactionId => {
-			const transaction = new Transaction(transactionId, transaction => {
-				return $_(transaction.status ?? 'PUBLISH_PACKING', { values: {
-					pct: transaction.progress,
-					data: filesize((transaction.progress / 100) * gmaSize),
-					dataTotal: filesize(gmaSize)
-				}});
-			});
-
-			transaction.listen(event => {
-				if (event.finished) {
-					$remountAddonScroller = true;
-					Steam.MyWorkshop = [];
-				}
-
-				if (event.finished || event.error) {
-					$isPublishing = false;
-				}
-			});
 		});
 	}
 
-	function isFormValid() {
-		if (pathValue.length === 0 || pathFailMessage !== null) return false;
-
-		if (titleInput.value.trim().length === 0) return false;
-
-		if (addonTypeInput.value === 'default') return false;
-
-		return true;
+	// Only what the user changed, so an update never undoes something done on Steam's website
+	function changed(value, online) {
+		return item && value.trim() === (online ?? '').replace(/\r\n?/g, '\n').trim() ? null : value.trim();
 	}
 
-	function checkForm(sound) {
-		const isValid = isFormValid();
-		if (isValid !== readyForPublish) {
-			readyForPublish = isValid;
-			if (sound !== false) {
-				if (readyForPublish) {
-					playSound('btn-on');
-				} else {
-					playSound('btn-off');
-				}
-			}
-		}
-	}
-
-	const tagSearchMax = Math.max(addonTypes.length, addonTags.length);
-	onMount(() => updatingAddon.subscribe(async updatingAddon => {
-		if (changeLog) changeLog.value = '';
-
-		if (!updatingAddon) {
-			gmaIconPath = null;
-			gmaIconBase64 = null;
-			$gmaEntries = [];
-			gmaSize = null;
-			readyForPublish = false;
-			titleInput.value = '';
-			addonTypeInput.value = 'default';
-			upscale.checked = AppSettings.upscale_addon_icon;
-			upscale = upscale;
-			canUpscale = false;
-			pathInput.value = '';
-			pathValue = '';
-			pathFailMessage = null;
-			chosenAddonTags = [null, null, null];
+	function publish() {
+		if (!ready || $isPublishing) return;
+		if (warnings.length > 0 && !confirming) {
+			confirming = true;
+			playSound('alert');
 			return;
 		}
-
-		canUpscale = false;
-
-		gmaIconPath = null;
-		gmaIconBase64 = updatingAddon.previewUrl;
-
-		if (updatingAddon.id in AppSettings.my_workshop_local_paths) {
-			await onPathChanged(AppSettings.my_workshop_local_paths[updatingAddon.id]);
-		} else {
-			pathValue = '';
-			pathFailMessage = null;
-		}
-
-		addonTypeInput.value = 'default';
-		addonTypeInput = addonTypeInput;
-
-		chosenAddonTags = [null, null, null];
-		let chosen = 0;
-		for (let i = 0; i < updatingAddon.tags.length; i++) {
-			if (updatingAddon.tags[i] === 'ServerContent') {
-				addonTypeInput.value = 'ServerContent';
-				addonTypeInput = addonTypeInput;
-				continue;
-			}
-			if (updatingAddon.tags[i] === 'Addon') continue;
-
-			const tag = updatingAddon.tags[i].toLowerCase();
-			let search = -1;
-			while (++search < tagSearchMax) {
-				if (addonTags[search] === tag) {
-					chosenAddonTags[chosen++] = tag;
-				} else if (addonTypes[search] === tag) {
-					addonTypeInput.value = tag;
-					addonTypeInput = addonTypeInput;
-				}
-			}
-		}
-		chosenAddonTags = chosenAddonTags;
-
-		titleInput.value = updatingAddon.title;
-		titleInput = titleInput;
-
-		checkForm(false);
-	}));
-
-	async function publishIcon() {
-		if ($isPublishing || !gmaIconPath || !$updatingAddon) return;
+		confirming = false;
 		$isPublishing = true;
 		playSound('success');
 
-		invoke('publish_icon', {
-
-			iconPath: gmaIconPath,
-			upscale: canUpscale && upscale.checked,
-			addonId: (await $updatingAddon).id,
-
-		}).then(transactionId => {
-			const transaction = new Transaction(transactionId, transaction => {
-				return $_(transaction.status ?? 'PUBLISH_PROCESSING_ICON', { values: {
-					pct: transaction.progress,
-					data: filesize((transaction.progress / 100) * gmaSize),
-					dataTotal: filesize(gmaSize)
-				}});
-			});
-
-			transaction.listen(event => {
-				if (event.finished) {
-					$remountAddonScroller = true;
-					Steam.MyWorkshop = [];
-				}
-
-				if (event.finished || event.error) {
-					$isPublishing = false;
-				}
-			});
+		const publishedPath = path;
+		invoke('publish_addon', { request: {
+			path,
+			updateId: item?.id ?? null,
+			title: changed(title, item?.title),
+			description: changed(description, item?.description),
+			visibility: visibility === item?.visibility ? null : visibility,
+			iconPath,
+			upscale: upscaling,
+			changes: item && changes.trim().length > 0 ? changes.trim() : null,
+		}}).then(transactionId => track(transactionId, event => {
+			// It has an item now: show it, so publishing again updates it
+			if (path !== publishedPath) return;
+			item = null;
+			load(path, event.error ? event.data : $updatingAddon?.id ?? null, false);
+		}), error => {
+			$isPublishing = false;
+			itemError = translateError(String(error));
 		});
+	}
+
+	function publishIcon() {
+		if ($isPublishing || !iconPath || !item) return;
+		$isPublishing = true;
+		playSound('success');
+
+		invoke('publish_icon', { iconPath, upscale: upscaling, addonId: item.id }).then(transactionId => track(transactionId, () => {
+			iconPath = null;
+			canUpscale = false;
+		}));
+	}
+
+	function describeWarning({ kind, path, owner, size }) {
+		return $_('publish_warning.' + kind, { values: { path, owner, size: filesize(size ?? 0) } });
 	}
 </script>
 
 <Modal id="prepare-publish" active={$preparePublish} cancel={togglePreparePublish}>
 	<div id="details-container" class="hide-scroll">
-		{#if $updatingAddon}
-			<div id="ws-link"><a class="color" href="https://steamcommunity.com/sharedfiles/filedetails/?id={$updatingAddon.id}" target="_blank">{$_('workshop_page')}<LinkOut size=".8rem"/></a></div>
+		{#if item}
+			<div id="ws-link"><a class="color" href="https://steamcommunity.com/sharedfiles/filedetails/?id={item.id}" target="_blank">{$_('workshop_page')}<LinkOut size=".8rem"/></a></div>
 		{/if}
 
-		{#if gmaIconBase64}
-			<div id="icon-container" on:click={browseIcon}>
-				<div id="addon-icon-background" style="background-image: url('{gmaIconBase64}')"></div>
-				{#if canUpscale && upscale.checked}
-					<div id="addon-icon" class="upscale">
-						<img src={gmaIconBase64} bind:this={gmaIcon}/>
-						<img src="/img/gmpublisher_default_icon.png"/>
-					</div>
-				{:else}
-					<div id="addon-icon">
-						<img src={gmaIconBase64} bind:this={gmaIcon}/>
-					</div>
+		<div id="icon-container" on:click={browseIcon}>
+			<div id="addon-icon-background" style="background-image: url('{iconPreview ?? '/img/sbpublisher_default_icon.png'}')"></div>
+			<div id="addon-icon" class:upscale={upscaling}>
+				<img src={iconPreview ?? '/img/sbpublisher_default_icon.png'} alt=""/>
+				{#if upscaling}
+					<img src="/img/sbpublisher_default_icon.png" alt=""/>
 				{/if}
 			</div>
-		{:else}
-			<div id="icon-container" on:click={browseIcon}>
-				<div id="addon-icon-background" style="background-image: url('/img/gmpublisher_default_icon.png')"></div>
-				<div id="addon-icon"><img src="/img/gmpublisher_default_icon.png" bind:this={gmaIcon}/></div>
-			</div>
-		{/if}
+		</div>
 		<div id="icon-browse-container">
-			{#if gmaIconBase64 && !$updatingAddon}
+			{#if iconPath}
 				<div id="icon-browse" on:click={removeIcon}><Cross size="1rem"/>{$_('remove_icon')}</div>
 			{:else}
 				<div id="icon-browse" on:click={browseIcon}><Folder size="1rem"/>{$_('browse')}</div>
 			{/if}
-			{#if $updatingAddon && !$isPublishing}
-				<div id="icon-publish" on:click={publishIcon} use:tippy={$_('publish_icon')} class:disabled={gmaIconPath == null}><CloudUpload size="1rem"/></div>
+			{#if item && !$isPublishing}
+				<div id="icon-publish" on:click={publishIcon} use:tippy={$_('publish_icon')} class:disabled={!iconPath}><CloudUpload size="1rem"/></div>
 			{/if}
 		</div>
 		<p>{$_('icon_instructions')}</p>
 		<div id="upscale-container">
 			<label class:disabled={!canUpscale}>
-				<input type="checkbox" id="upscale" bind:this={upscale} checked={AppSettings.upscale_addon_icon} disabled={!canUpscale} on:change={() => upscale = upscale}/>
+				<input type="checkbox" id="upscale" bind:checked={upscale} disabled={!canUpscale}/>
 				{$_('upscale_addon_icon')}
 			</label>
 		</div>
 
-		<div class="path-container" bind:this={pathInputContainer}>
-			<input type="text" class:error={pathFailMessage?.length > 0} bind:this={pathInput} id="path" placeholder={$_('addon_path')} required on:change={() => onPathChanged(pathInput.value, true)} value={pathValue}/>
+		<div class="path-container" use:tippyFollow={pathError}>
+			<input type="text" class:error={pathError} id="path" placeholder={$_('addon_path')} required on:change={e => changePath(e.target.value)} value={path}/>
 			<div class="browse icon-button" on:click={browseAddon}><Folder size="1rem"/></div>
 		</div>
 
-		<span use:tippy={$updatingAddon ? $_('update_addon_title_via_steam') : null}>
-			<input type="text" id="title" placeholder={$_('addon_title')} disabled={$updatingAddon} bind:this={titleInput} on:input={checkForm} on:change={checkForm}/>
-		</span>
-
-		<select id="addon-type" bind:this={addonTypeInput} on:blur={checkForm} on:change={checkForm}>
-			<option value="default" selected hidden disabled>{$_('addon_type')}</option>
-			{#each addonTypes as addonType}
-				<option value={addonType}>{$_('addon_types.' + addonType)}</option>
+		<select id="visibility" bind:value={visibility}>
+			{#each VISIBILITIES as choice}
+				<option value={choice}>{$_('visibility.' + choice)}</option>
 			{/each}
 		</select>
 
-		<div id="addon-tags" bind:this={tagChoiceContainer}>
-			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[0] ?? 'default'}>
-				<option value="default">{$_('tag_1')}</option>
-				{#each addonTags as tag}
-					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
-						<option value={tag}>{$_('addon_tags.' + tag)}</option>
-					{:else}
-						<option value={tag} disabled>{$_('addon_tags.' + tag)}</option>
-					{/if}
-				{/each}
-			</select>
-			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[1] ?? 'default'}>
-				<option value="default">{$_('tag_2')}</option>
-				{#each addonTags as tag}
-					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
-						<option value={tag}>{$_('addon_tags.' + tag)}</option>
-					{:else}
-						<option value={tag} disabled>{$_('addon_tags.' + tag)}</option>
-					{/if}
-				{/each}
-			</select>
-			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[2] ?? 'default'}>
-				<option value="default">{$_('tag_3')}</option>
-				{#each addonTags as tag}
-					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
-						<option value={tag}>{$_('addon_tags.' + tag)}</option>
-					{:else}
-						<option value={tag} disabled>{$_('addon_tags.' + tag)}</option>
-					{/if}
-				{/each}
-			</select>
+		<div id="publish-btn" on:click={publish} class:disabled={!ready || $isPublishing} use:tippyFollow={item ? $_('update_warning', { values: { title: item.title, id: item.id } }) : null}>
+			{#if $isPublishing || loading}
+				<Loading size="1.1rem"/>
+			{:else if confirming}
+				<CircleAlert size="1.1rem"/>{$_('publish_anyway')}
+			{:else}
+				<CloudUpload size="1.1rem"/>{$_(item ? 'update_exclamation' : 'publish_exclamation')}
+			{/if}
 		</div>
-
-		{#if $updatingAddon}
-			<div id="publish-btn" on:click={publish} class:disabled={!readyForPublish || $isPublishing} use:tippyFollow={$_('update_warning', { values: { title: $updatingAddon.title, id: $updatingAddon.id } })}>
-				{#if $isPublishing}
-					<Loading size="1.1rem"/>
-				{:else}
-					<CloudUpload size="1.1rem"/>{$_('update_exclamation')}
-				{/if}
-			</div>
-		{:else}
-			<div id="publish-btn" on:click={publish} class:disabled={!readyForPublish || $isPublishing}>
-				{#if $isPublishing}
-					<Loading size="1.1rem"/>
-				{:else}
-					<CloudUpload size="1.1rem"/>{$_('publish_exclamation')}
-				{/if}
-			</div>
-		{/if}
 	</div>
 
 	<div id="middle-column">
-		<FileBrowser fileSelect={path => onPathChanged(path)} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {openEntry} open={openAddon} size={gmaSize}/>
+		<FileBrowser fileSelect={changePath} background={true} browsePath={project ? path : null} entriesList={files} {openEntry} open={openAddon} size={project?.size ?? 0}/>
 
-		{#if $updatingAddon}
-			<div id="changes-container">
-				<textarea id="changes" bind:this={changeLog} required></textarea>
-				<div>{$_('changelog')}</div>
+		{#if warnings.length > 0}
+			<div id="warnings" class="hide-scroll">
+				<div class="title"><CircleAlert size="1rem"/>{$_('publish_warnings')}</div>
+				{#each warnings as warning}
+					<div>{describeWarning(warning)}</div>
+				{/each}
 			</div>
 		{/if}
 	</div>
 
-	<div id="ignore">
-		<div class="title">{$_('ignored_file_patterns')}</div>
-		<input type="text" placeholder={$_('add_ellipsis')} on:keypress={ignoreKeyPress}/>
-		<div class="hide-scroll">
-			{#each ignoreGlobs as ignore}
-				<div on:click={removeIgnore}>{ignore}</div>
-			{/each}
-			{#each window.DEFAULT_IGNORE_GLOBS as ignore}
-				<div class="default" use:tippyFollow={$_('ignored_for_convenience')}>{ignore}</div>
-			{/each}
-		</div>
+	<div id="text-column">
+		{#if pathError || itemError}
+			<div class="notice error">{pathError ?? itemError}</div>
+		{:else if notice}
+			<div class="notice">{notice}</div>
+		{/if}
+		{#if project}
+			<div class="notice">{$_('publish_target', { values: { target: project.target } })}</div>
+		{/if}
+		<input type="text" id="title" maxlength="128" placeholder={$_('addon_title')} bind:value={title}/>
+		<textarea id="description" maxlength="7999" placeholder={$_('addon_description')} bind:value={description}></textarea>
+		{#if item}
+			<textarea id="changes" maxlength="7999" placeholder={$_('changelog')} bind:value={changes}></textarea>
+		{/if}
 	</div>
 </Modal>
 
@@ -644,18 +534,6 @@
 		text-align: center;
 	}
 
-	#addon-type {
-		display: block;
-	}
-
-	#addon-tags {
-		display: flex;
-	}
-	#addon-tags select {
-		flex: 1;
-		flex-basis: 0;
-	}
-
 	#details-container > *:not(:last-child) {
 		margin-bottom: 1rem;
 	}
@@ -689,47 +567,6 @@
 		background: #CECECE;
 		color: #313131;
 	}
-	select:nth-child(2) {
-		margin-left: 1rem;
-		margin-right: 1rem;
-	}
-
-	#ignore {
-		display: flex;
-		flex-direction: column;
-		width: 14rem;
-	}
-	#ignore > .title {
-		text-align: center;
-		margin-bottom: 1rem;
-	}
-	#ignore > .hide-scroll {
-		flex: 1;
-		flex-basis: 0;
-		overflow: auto;
-		margin-top: 1rem;
-		background-color: #292929;
-		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
-		border: 1px solid #101010;
-		border-radius: .4rem;
-	}
-	#ignore > .hide-scroll > div {
-		padding: .6rem;
-		font-size: .9em;
-		text-align: left;
-		transition: background-color .1s;
-		word-break: break-all;
-	}
-	#ignore > .hide-scroll > div:not(.default) {
-		cursor: pointer;
-	}
-	#ignore > .hide-scroll > div.default {
-		color: rgba(255,255,255,.5);
-	}
-	#ignore > .hide-scroll > div:nth-child(2n-1) {
-		background-color: rgb(0, 0, 0, .12);
-	}
-
 	#publish-btn {
 		padding: .7rem;
 		text-align: center;
@@ -763,30 +600,24 @@
 		margin-right: .5rem;
 	}
 
-	#changes-container {
-		position: relative;
+	#ws-link {
+		margin-bottom: 1.2rem;
+		text-align: center;
 	}
-	#changes-container > div {
-		position: absolute;
-		top: 1.5rem;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		margin: auto;
-		font-size: 1.3em;
-		text-shadow: 0px 1px 0px rgb(0 0 0 / 60%);
-		opacity: .5;
-		pointer-events: none;
-		-webkit-pointer-events: none;
-		width: min-content;
-		height: min-content;
-		z-index: 2;
+	#ws-link :global(.icon) {
+		margin-left: .2rem;
 	}
-	#changes-container:focus-within > div, #changes:not(:invalid) + div {
-		opacity: 0;
+	#text-column {
+		width: 18rem;
+		display: flex;
+		flex-direction: column;
 	}
-	#changes {
+	#text-column > *:not(:last-child) {
+		margin-bottom: 1rem;
+	}
+	textarea {
 		appearance: none;
+		color-scheme: dark;
 		font: inherit;
 		border-radius: 4px;
 		border: none;
@@ -796,24 +627,48 @@
 		color: #fff;
 		font-size: .85em;
 		width: 100%;
-		min-height: 12.35rem;
-		height: 12.35rem;
-		max-height: 12.35rem;
-		margin-top: 1.5rem;
+		min-height: 6rem;
 		resize: none;
-		z-index: 1;
 		display: block;
 	}
-	#changes:focus {
+	textarea:focus {
 		box-shadow: inset 0 0 0px 1.5px #127cff;
 		outline: none;
 	}
-
-	#ws-link {
-		margin-bottom: 1.2rem;
-		text-align: center;
+	#description {
+		flex: 2;
 	}
-	#ws-link :global(.icon) {
-		margin-left: .2rem;
+	#changes {
+		flex: 1;
+	}
+	.notice {
+		font-size: .85em;
+		opacity: .8;
+	}
+	.notice.error {
+		color: #ff8080;
+		opacity: 1;
+	}
+	#warnings {
+		margin-top: 1rem;
+		max-height: 9rem;
+		overflow: auto;
+		background-color: #292929;
+		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
+		border: 1px solid #101010;
+		border-radius: .4rem;
+		font-size: .85em;
+	}
+	#warnings > div {
+		padding: .6rem;
+		word-break: break-word;
+	}
+	#warnings > .title {
+		display: flex;
+		align-items: center;
+		color: #ffc14d;
+	}
+	#warnings > .title > :global(.icon) {
+		margin-right: .4rem;
 	}
 </style>

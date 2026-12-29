@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::{webview::Addon, WorkshopItem, GMOD_APP_ID};
+use crate::{webview::Addon, WorkshopItem, SBOX_APP_ID};
 use parking_lot::Mutex;
 use steamworks::{QueryResults, SteamError};
 
@@ -17,7 +17,7 @@ pub fn browse_subscribed_addons(page: u32) -> Option<(u32, Vec<Addon>)> {
 			steamworks::UserList::Subscribed,
 			steamworks::UGCType::ItemsReadyToUse,
 			steamworks::UserListOrder::SubscriptionDateDesc,
-			steamworks::AppIDs::ConsumerAppId(GMOD_APP_ID),
+			steamworks::AppIDs::ConsumerAppId(SBOX_APP_ID),
 			page,
 		)
 		.ok()?

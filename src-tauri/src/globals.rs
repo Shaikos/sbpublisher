@@ -1,4 +1,4 @@
-pub const GMOD_APP_ID: steamworks::AppId = steamworks::AppId(4000);
+pub const SBOX_APP_ID: steamworks::AppId = steamworks::AppId(590830);
 
 lazy_static! {
 	pub static ref STEAMWORKS: crate::steam::Steam = crate::steam::Steam::init();

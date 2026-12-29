@@ -27,11 +27,11 @@
 		const dest = click ? this.dataset.dest : null;
 		switch(this.dataset.dest) {
 			case 'tmp':
-				extractPath = [dest, trimPath(AppData.temp_dir) + PATH_SEPARATOR + 'gmpublisher', AppSettings.create_folder_on_extract];
+				extractPath = [dest, trimPath(AppData.temp_dir) + PATH_SEPARATOR + 'sbpublisher', AppSettings.create_folder_on_extract];
 				break;
 
 			case 'addons':
-				extractPath = [dest, trimPath(AppData.gmod_dir) + PATH_SEPARATOR + 'garrysmod' + PATH_SEPARATOR + 'addons', AppSettings.create_folder_on_extract];
+				extractPath = [dest, trimPath(AppData.sbox_dir) + PATH_SEPARATOR + 'garrysmod' + PATH_SEPARATOR + 'addons', AppSettings.create_folder_on_extract];
 				break;
 
 			case 'downloads':
@@ -149,7 +149,7 @@
 			<div>{$_('open')}</div>
 		</div>
 
-		<div class="destination" class:disabled={!!!AppData.gmod_dir} class:active={extractPath[0] === 'addons'} on:mouseover={extractDestHover} on:mouseleave={extractDestHoverLeave} on:click={updateExtractDest} data-dest="addons">
+		<div class="destination" class:disabled={!!!AppData.sbox_dir} class:active={extractPath[0] === 'addons'} on:mouseover={extractDestHover} on:mouseleave={extractDestHoverLeave} on:click={updateExtractDest} data-dest="addons">
 			<GmodLogo/>
 			<div>{$_('addons_folder')}</div>
 		</div>

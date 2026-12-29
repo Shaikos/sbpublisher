@@ -111,15 +111,15 @@ impl GameAddons {
 		id
 	}
 
-	fn get_workshop_content_dir<P: AsRef<Path>>(gmod: P) -> Option<PathBuf> {
-		Some(gmod.as_ref().parent()?.parent()?.join("workshop/content/4000"))
+	fn get_workshop_content_dir<P: AsRef<Path>>(sbox: P) -> Option<PathBuf> {
+		Some(sbox.as_ref().parent()?.parent()?.join("workshop/content/590830"))
 	}
 
 	pub fn refresh(&self) {
 		self.discovered.store(Discovered::Discovering.into(), Ordering::Release);
 
-		let mut gmod = if let Some(gmod) = app_data!().gmod_dir() {
-			gmod
+		let mut sbox = if let Some(sbox) = app_data!().sbox_dir() {
+			sbox
 		} else {
 			*self.paths.write() = HashMap::new();
 			*self.pages.write() = Vec::new();
@@ -128,12 +128,12 @@ impl GameAddons {
 			return;
 		};
 
-		let workshop_content_dir = GameAddons::get_workshop_content_dir(&gmod);
+		let workshop_content_dir = GameAddons::get_workshop_content_dir(&sbox);
 
-		let addons_dir = gmod.join("GarrysMod/addons");
+		let addons_dir = sbox.join("GarrysMod/addons");
 
-		gmod.push("GarrysMod/cache/workshop");
-		let cache_dir = gmod;
+		sbox.push("GarrysMod/cache/workshop");
+		let cache_dir = sbox;
 
 		let (tx_metadata, rx_metadata) = mpsc::channel();
 		let (tx, rx) = mpsc::channel();

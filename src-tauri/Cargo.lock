@@ -1762,55 +1762,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2fabcfbdc87f4758337ca535fb41a6d701b65693ce38287d856d1674551ec9b"
 
 [[package]]
-name = "gmpublisher"
-version = "3.0.1"
-dependencies = [
- "anyhow",
- "atomic_refcell",
- "backtrace",
- "base64 0.13.1",
- "bincode",
- "byteorder",
- "chardetng",
- "chrono",
- "clap",
- "crc32fast",
- "crossbeam",
- "derive_more 0.99.17",
- "dirs 3.0.2",
- "dirs-next",
- "dunce",
- "encoding_rs",
- "erased-serde 0.3.31",
- "fuzzy-matcher",
- "image",
- "indexmap 1.9.3",
- "lazy_static",
- "num_cpus",
- "once_cell",
- "opener",
- "parking_lot 0.11.2",
- "path-slash",
- "rayon",
- "regex",
- "serde",
- "serde_json",
- "steamlocate",
- "steamworks",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "thiserror 1.0.58",
- "trash",
- "tungstenite",
- "turbonone",
- "ureq",
- "walkdir",
- "xz2",
-]
-
-[[package]]
 name = "gobject-sys"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3641,6 +3592,67 @@ dependencies = [
 ]
 
 [[package]]
+name = "sbox-addon"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "walkdir",
+]
+
+[[package]]
+name = "sbpublisher"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "atomic_refcell",
+ "backtrace",
+ "base64 0.13.1",
+ "bincode",
+ "byteorder",
+ "chardetng",
+ "chrono",
+ "clap",
+ "crc32fast",
+ "crossbeam",
+ "derive_more 0.99.17",
+ "dirs 3.0.2",
+ "dirs-next",
+ "dunce",
+ "encoding_rs",
+ "erased-serde 0.3.31",
+ "fuzzy-matcher",
+ "image",
+ "indexmap 1.9.3",
+ "lazy_static",
+ "num_cpus",
+ "once_cell",
+ "opener",
+ "parking_lot 0.11.2",
+ "path-slash",
+ "rayon",
+ "regex",
+ "sbox-addon",
+ "serde",
+ "serde_json",
+ "steamlocate",
+ "steamworks",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tempfile",
+ "thiserror 1.0.58",
+ "trash",
+ "tungstenite",
+ "turbonone",
+ "ureq",
+ "walkdir",
+ "xz2",
+]
+
+[[package]]
 name = "schannel"
 version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3798,6 +3810,7 @@ version = "1.0.151"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
 dependencies = [
+ "indexmap 2.14.0",
  "itoa",
  "memchr",
  "serde",

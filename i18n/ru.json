@@ -5,8 +5,8 @@
 	"my_workshop": "Моя мастерская",
 	"loading": "Загрузка...",
 	"gmod_dir": {
-		"name": "Директория Garry's Mod",
-		"fail": "Не удалось найти указанную папку Garry's Mod.\nУбедитесь, что указанная директория содержит папку bin/, в которой gmad и gmpublish."
+		"name": "Директория s&box",
+		"fail": "Не удалось найти указанную папку s&box.\nУбедитесь, что указанная директория содержит папку bin/, в которой gmad и gmpublish."
 	},
 	"greetings": {
 		"morning": "Доброе утро, {name}!",
@@ -120,7 +120,7 @@
 		"paths": {
 			"paths": "Пути",
 			"user_data": "Путь к данным пользователя",
-			"gmod": "Путь установки Garry's Mod",
+			"sbox": "Путь установки s&box",
 			"temp": "Путь к временным файлам",
 			"downloads": "Путь загрузки"
 		},
@@ -142,7 +142,7 @@
 			"recycle": "Поместить в корзину",
 			"delete": "Удалить",
 			"overwrite": "Заменить",
-			"tooltip": "Что должен делать gmpublisher при извлечении GMA, если каталог извлечения GMA уже существует (GMA уже был извлечён ранее)?"
+			"tooltip": "Что должен делать sbpublisher при извлечении GMA, если каталог извлечения GMA уже существует (GMA уже был извлечён ранее)?"
 		},
 
 		"accessibility": {
@@ -153,7 +153,7 @@
 		}
 	},
 
-	"gma_type_name": "Упакованное дополнение Garry's Mod",
+	"gma_type_name": "Упакованное дополнение s&box",
 	"downloading_tip": "Вы можете перетащить ссылки из мастерской Steam сюда, чтобы скачать + извлечь их.",
 	"open_workshop": "Открыть мастерскую",
 	"bulk_extract_gmas": "Массовое извлечение GMA",
@@ -179,7 +179,7 @@
 	"ERR_DOWNLOAD_FAILED": "Скачивание не удалось",
 	"ERR_ITEM_NOT_FOUND": "Элемент не найден",
 	"ERR_ITEM_INACCESSIBLE": "Элемент недоступен",
-	"ERR_INVALID_CONTENT_PATH": "Данный путь к содержимому не существует, не является каталогом или у gmpublisher недостаточно прав для доступа к нему",
+	"ERR_INVALID_CONTENT_PATH": "Данный путь к содержимому не существует, не является каталогом или у sbpublisher недостаточно прав для доступа к нему",
 	"ERR_MULTIPLE_GMAS": "В этом пути к содержимому найдено несколько файлов GMA",
 	"ERR_IMAGE_ERROR": "Ошибка изображения: {data}",
 	"ERR_DUPLICATE_ENTRIES": "В этом пути содержимого есть дублирующая запись ({data}). Все пути должны быть уникальными и со строчной буквы. Кста, я использую arch",
@@ -251,8 +251,8 @@
 	"update_available": "Доступно новое обновление!\n{version}",
 	"workshop_page": "Страница в мастерской",
 	"steam_workshop": "Мастерская Steam",
-	"open_count": "Вы открыли gmpublisher {count} раз(а)! Поздравляем!",
-	"enjoying_gmpublisher": "Нравится gmpublisher?",
+	"open_count": "Вы открыли sbpublisher {count} раз(а)! Поздравляем!",
+	"enjoying_gmpublisher": "Нравится sbpublisher?",
 	"github_star_plz_i_need_a_job_maybe": "Если у вас есть аккаунт на GitHub, то поставьте звёздочку на моём %репозитории на GitHub%, если моя работа помогла вам :D",
 	"vscode_glua_enhanced": "Если вы разработчик, вас также может заинтересовать моё расширение %VSCode GLua Enhanced%.",
 
