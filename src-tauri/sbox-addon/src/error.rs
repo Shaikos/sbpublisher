@@ -14,6 +14,8 @@ pub enum SboxError {
 	DuplicatePath(String),
 	/// A file changed between the listing and the copy.
 	FileChanged(String),
+	/// The item would be copied onto itself.
+	DestinationOverlap,
 	Io(String),
 }
 
@@ -36,6 +38,7 @@ impl Display for SboxError {
 			SboxError::NoFiles => write!(f, "ERR_SBOX_NO_FILES"),
 			SboxError::DuplicatePath(path) => write!(f, "ERR_SBOX_DUPLICATE_PATH:{path}"),
 			SboxError::FileChanged(path) => write!(f, "ERR_SBOX_FILE_CHANGED:{path}"),
+			SboxError::DestinationOverlap => write!(f, "ERR_SBOX_DESTINATION_OVERLAP"),
 			SboxError::Io(reason) => write!(f, "ERR_PATH_IO_ERROR:{reason}"),
 		}
 	}
