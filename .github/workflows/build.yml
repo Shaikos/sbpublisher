@@ -1,113 +1,53 @@
-name: build
+name: release
 
 on:
   push:
     tags:
       - "*.*.*"
 
+permissions:
+  contents: write
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build_linux:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v2
-    - uses: actions/setup-node@v2
-
-    - name: Install system dependencies
-      run: |
-        sudo apt update
-        sudo apt install -y libwebkit2gtk-4.1-dev \
-            build-essential \
-            curl \
-            wget \
-            file \
-            libssl-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf
-
-    - name: Install NPM dependencies
-      run: npm install
-
-    - name: Build
-      run: npm run tauri build -- -v
-
-    - name: Prepare ZIP
-      run: |
-        cd src-tauri/target/release
-
-        for lib in libwebkit2gtk-* libjavascriptcoregtk-*; do
-          for path in $(ldd sbpublisher | awk '{print $3}' | grep "$lib"); do
-            cp -v "$path" .
-          done
-        done
-
-        patchelf --set-rpath '$ORIGIN' sbpublisher
-
-        zip -r sbpublisher_linux64.zip sbpublisher libsteam_api.so libwebkit2gtk-* libjavascriptcoregtk-*
-
-    - name: Release
-      uses: softprops/action-gh-release@v1
-      with:
-        files: src-tauri/target/release/sbpublisher_linux64.zip
-        fail_on_unmatched_files: true
-
-  build_windows:
+  windows:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v2
-    - uses: actions/setup-node@v2
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: Check the version
+      shell: bash
+      run: |
+        for file in package.json src-tauri/tauri.conf.json; do
+          test "$(node -p "require('./$file').version")" = "$GITHUB_REF_NAME"
+        done
+        grep -qx "version = \"$GITHUB_REF_NAME\"" <(tr -d '\r' < src-tauri/Cargo.toml)
 
     - name: Install NPM dependencies
-      run: npm install
+      run: npm ci
+
+    - name: Test
+      shell: bash
+      run: |
+        npm test
+        cd src-tauri && cargo test -p sbox-addon --locked
 
     - name: Build
-      run: npm run tauri build -- -v
+      run: npm run tauri build
       env:
+        # So that nobody needs the Visual C++ runtime
         RUSTFLAGS: -Ctarget-feature=+crt-static
 
     - name: Release
-      uses: softprops/action-gh-release@v1
-      with:
-        files: src-tauri/target/release/bundle/msi/sbpublisher_*.msi
-        fail_on_unmatched_files: true
-
-  build_macos:
-    runs-on: macos-latest
-    steps:
-    - uses: actions/checkout@v2
-
-    - name: Install Rust targets
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        mkdir -p /tmp/rust-toolchain-plz
-        cp src-tauri/rust-toolchain.toml /tmp/rust-toolchain-plz/
-        cd /tmp/rust-toolchain-plz
-        cargo init --lib
-        cargo check
-        rustup target add x86_64-apple-darwin
-
-    - uses: actions/setup-node@v2
-
-    - name: Install NPM dependencies
-      run: npm install
-
-    - name: Build
-      run: npm run tauri build -- --target universal-apple-darwin -v
-
-    - name: Copy Steamworks SDK to bundle
-      run: cp src-tauri/lib/steam_api/redistributable_bin/osx/libsteam_api.dylib src-tauri/target/universal-apple-darwin/release/bundle/macos/sbpublisher.app/Contents/MacOS/libsteam_api.dylib
-
-    - name: Prepare ZIP
-      run: |
-        cd src-tauri/target/universal-apple-darwin/release/bundle/macos
-        zip -r sbpublisher_macOS.app.zip sbpublisher.app
-
-    - name: Release
-      uses: softprops/action-gh-release@v1
-      with:
-        files: src-tauri/target/universal-apple-darwin/release/bundle/macos/sbpublisher_macOS.app.zip
-        fail_on_unmatched_files: true
-
+        gh release create "$GITHUB_REF_NAME" src-tauri/target/release/bundle/msi/*.msi \
+          --verify-tag --title "sbpublisher $GITHUB_REF_NAME" --notes-file .github/release-notes.md
